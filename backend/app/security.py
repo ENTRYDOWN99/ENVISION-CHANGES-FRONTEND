@@ -18,6 +18,8 @@ from .db import Database
 
 _ph = PasswordHasher()
 _bearer = HTTPBearer(auto_error=False)
+_USER_CACHE: dict[int, tuple[Any, float]] = {}
+_USER_CACHE_TTL = 30.0
 
 PERSONAL_EMAIL_DOMAINS = {
     "gmail.com",
@@ -146,6 +148,11 @@ def get_current_user(
             detail="Invalid or expired authentication token",
         )
 
+    now = time.monotonic()
+    cached_entry = _USER_CACHE.get(user_id)
+    if cached_entry is not None and now < cached_entry[1]:
+        return cached_entry[0]
+
     with db.connection() as conn:
         row = conn.fetchone(
             """
@@ -158,11 +165,12 @@ def get_current_user(
             (user_id,),
         )
     if row is None or not bool(row["is_active"]):
+        _USER_CACHE.pop(user_id, None)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="User account not found or inactive",
         )
-    return AuthenticatedUser(
+    auth_user = AuthenticatedUser(
         id=int(row["id"]),
         email=row["email"],
         full_name=row["full_name"],
@@ -171,6 +179,8 @@ def get_current_user(
         college_name=row["college_name"],
         qr_token=row["qr_token"],
     )
+    _USER_CACHE[user_id] = (auth_user, now + _USER_CACHE_TTL)
+    return auth_user
 
 
 def require_roles(*allowed_roles: str) -> Callable[[AuthenticatedUser], AuthenticatedUser]:

@@ -170,6 +170,23 @@ class Database:
         self.is_postgres = database_url.startswith("postgresql://") or database_url.startswith("postgres://")
         self._lock = threading.RLock()
         self._sqlite_path = self._parse_sqlite_path(database_url) if not self.is_postgres else ""
+        self._pg_pool: Any = None
+        if self.is_postgres:
+            try:
+                from psycopg.rows import dict_row
+                from psycopg_pool import ConnectionPool
+
+                self._pg_pool = ConnectionPool(
+                    conninfo=self.database_url,
+                    min_size=1,
+                    max_size=10,
+                    max_idle=90,
+                    max_lifetime=240,
+                    kwargs={"row_factory": dict_row, "autocommit": True},
+                    open=True,
+                )
+            except ImportError:
+                self._pg_pool = None
 
     @staticmethod
     def _parse_sqlite_path(url: str) -> str:
@@ -201,11 +218,26 @@ class Database:
     @contextmanager
     def connection(self) -> Iterator[DBConnection]:
         if self.is_postgres:
-            raw = self._connect_raw()
-            try:
-                yield DBConnection(raw, "postgres")
-            finally:
-                raw.close()
+            if self._pg_pool is not None:
+                with self._pg_pool.connection() as raw:
+                    try:
+                        yield DBConnection(raw, "postgres")
+                    except DatabaseError as exc:
+                        if "closed" in str(exc).lower() or "ssl" in str(exc).lower():
+                            raw.close()
+                            fresh = self._connect_raw()
+                            try:
+                                yield DBConnection(fresh, "postgres")
+                            finally:
+                                fresh.close()
+                        else:
+                            raise
+            else:
+                raw = self._connect_raw()
+                try:
+                    yield DBConnection(raw, "postgres")
+                finally:
+                    raw.close()
         else:
             with self._lock:
                 raw = self._connect_raw()
@@ -217,16 +249,30 @@ class Database:
     @contextmanager
     def transaction(self) -> Iterator[DBConnection]:
         if self.is_postgres:
-            raw = self._connect_raw()
-            db_conn = DBConnection(raw, "postgres")
-            try:
-                yield db_conn
-                raw.commit()
-            except Exception:
-                raw.rollback()
-                raise
-            finally:
-                raw.close()
+            if self._pg_pool is not None:
+                with self._pg_pool.connection() as raw:
+                    db_conn = DBConnection(raw, "postgres")
+                    try:
+                        raw.execute("BEGIN")
+                        yield db_conn
+                        raw.execute("COMMIT")
+                    except Exception:
+                        try:
+                            raw.execute("ROLLBACK")
+                        except Exception:
+                            pass
+                        raise
+            else:
+                raw = self._connect_raw()
+                db_conn = DBConnection(raw, "postgres")
+                try:
+                    yield db_conn
+                    raw.commit()
+                except Exception:
+                    raw.rollback()
+                    raise
+                finally:
+                    raw.close()
         else:
             with self._lock:
                 raw = self._connect_raw()

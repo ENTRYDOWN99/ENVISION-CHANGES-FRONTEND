@@ -81,57 +81,77 @@ def verify_qr_for_game(
     qr_token: str,
     game_id: int,
 ) -> QRVerifyResponse:
+    clean_token = qr_token.strip()
     with db.connection() as conn:
-        game = verify_volunteer_game_assignment(conn, volunteer_id, game_id)
-        student = conn.fetchone(
+        row = conn.fetchone(
             """
-            SELECT u.id, u.full_name, u.is_active, c.name AS college_name
-            FROM users u
-            JOIN colleges c ON c.id = u.college_id
-            WHERE u.qr_token = ? AND u.role = 'student'
+            SELECT
+                g.id AS game_id,
+                g.name AS game_name,
+                g.is_active AS game_active,
+                vga.id AS assignment_id,
+                s.id AS student_id,
+                s.full_name AS student_name,
+                s.is_active AS student_active,
+                c.name AS college_name,
+                p.id AS participation_id,
+                p.result AS existing_result
+            FROM games g
+            LEFT JOIN volunteer_game_assignments vga
+                ON vga.game_id = g.id AND vga.volunteer_id = ?
+            LEFT JOIN users s
+                ON s.qr_token = ? AND s.role = 'student'
+            LEFT JOIN colleges c
+                ON c.id = s.college_id
+            LEFT JOIN participations p
+                ON p.student_id = s.id AND p.game_id = g.id
+            WHERE g.id = ?
             """,
-            (qr_token.strip(),),
+            (volunteer_id, clean_token, game_id),
         )
-        if student is None or not bool(student["is_active"]):
-            return QRVerifyResponse(
-                valid=False,
-                eligible=False,
-                game_id=int(game["id"]),
-                game_name=game["name"],
-                message="Invalid or inactive student QR pass",
-            )
 
-        existing = conn.fetchone(
-            """
-            SELECT id, result, is_valid
-            FROM participations
-            WHERE student_id = ? AND game_id = ?
-            """,
-            (student["id"], game_id),
+    if row is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Game not found")
+    if not bool(row["game_active"]):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Game is not active")
+    if row["assignment_id"] is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Volunteer is not assigned to this game",
         )
-        if existing is not None:
-            return QRVerifyResponse(
-                valid=True,
-                eligible=False,
-                student_name=student["full_name"],
-                college_name=student["college_name"],
-                game_id=int(game["id"]),
-                game_name=game["name"],
-                already_participated=True,
-                existing_result=RESULT_LABELS[existing["result"]],  # type: ignore[arg-type]
-                message="Student has already participated in this game",
-            )
 
+    if row["student_id"] is None or not bool(row["student_active"]):
+        return QRVerifyResponse(
+            valid=False,
+            eligible=False,
+            game_id=int(row["game_id"]),
+            game_name=row["game_name"],
+            message="Invalid or inactive student QR pass",
+        )
+
+    if row["participation_id"] is not None:
         return QRVerifyResponse(
             valid=True,
-            eligible=True,
-            student_name=student["full_name"],
-            college_name=student["college_name"],
-            game_id=int(game["id"]),
-            game_name=game["name"],
-            already_participated=False,
-            message="Student verified and eligible to participate",
+            eligible=False,
+            student_name=row["student_name"],
+            college_name=row["college_name"],
+            game_id=int(row["game_id"]),
+            game_name=row["game_name"],
+            already_participated=True,
+            existing_result=RESULT_LABELS[row["existing_result"]],  # type: ignore[arg-type]
+            message="Student has already participated in this game",
         )
+
+    return QRVerifyResponse(
+        valid=True,
+        eligible=True,
+        student_name=row["student_name"],
+        college_name=row["college_name"],
+        game_id=int(row["game_id"]),
+        game_name=row["game_name"],
+        already_participated=False,
+        message="Student verified and eligible to participate",
+    )
 
 
 def submit_participation(

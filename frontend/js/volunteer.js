@@ -110,18 +110,20 @@ async function verifyParticipant(qrToken, gameId, fromScanner = false) {
   verifyLoadingText.textContent = `Verifying ${cleanToken}...`;
   verifyLoading.classList.remove("hidden");
 
+  const tApiStart = performance.now();
   try {
     const res = await apiFetch("/api/v1/qr/verify", {
       method: "POST",
       body: JSON.stringify({ qr_token: cleanToken, game_id: gameId }),
     });
+    const apiMs = Math.round(performance.now() - tApiStart);
 
     verifyLoading.classList.add("hidden");
     verifyDetails.classList.remove("hidden");
     document.getElementById("v-student-name").textContent = res.student_name || "Unknown";
     document.getElementById("v-college-name").textContent = res.college_name || "Unknown";
     document.getElementById("v-game-name").textContent = res.game_name;
-    document.getElementById("v-status-msg").textContent = res.message;
+    document.getElementById("v-status-msg").textContent = `${res.message} (${apiMs}ms)`;
 
     if (res.valid && res.eligible) {
       currentVerified = { qr_token: cleanToken, game_id: gameId };
@@ -290,50 +292,61 @@ function handleDetectedToken(rawToken) {
   verifyParticipant(token, gameId, true);
 }
 
+let scanFrameCount = 0;
+
 async function scanLoop() {
   if (!mediaStream) return;
 
-  if (!isVerifying && videoEl.readyState >= videoEl.HAVE_CURRENT_DATA && videoEl.videoWidth > 0) {
-    let detected = null;
+  try {
+    if (!isVerifying && videoEl.readyState >= videoEl.HAVE_CURRENT_DATA && videoEl.videoWidth > 0) {
+      scanFrameCount += 1;
+      let detected = null;
 
-    if (nativeDetector) {
-      try {
-        const codes = await nativeDetector.detect(videoEl);
-        if (codes && codes.length > 0 && codes[0].rawValue) {
-          detected = codes[0].rawValue;
+      if (nativeDetector) {
+        try {
+          const codes = await nativeDetector.detect(videoEl);
+          if (codes && codes.length > 0 && codes[0].rawValue) {
+            detected = codes[0].rawValue;
+          }
+        } catch (_) {
+          nativeDetector = null;
         }
-      } catch (_) {
-        nativeDetector = null;
+      }
+
+      // Full-frame 480px scan (never crops QR corners); fast single pass most frames, attemptBoth every 5th
+      if (!detected && typeof window.jsQR === "function") {
+        const vw = videoEl.videoWidth;
+        const vh = videoEl.videoHeight;
+        const targetW = Math.min(480, vw);
+        const targetH = Math.max(1, Math.round((vh / vw) * targetW));
+
+        if (canvasEl.width !== targetW || canvasEl.height !== targetH) {
+          canvasEl.width = targetW;
+          canvasEl.height = targetH;
+        }
+        const ctx = canvasEl.getContext("2d", { willReadFrequently: true });
+        if (ctx) {
+          ctx.drawImage(videoEl, 0, 0, targetW, targetH);
+          const imgData = ctx.getImageData(0, 0, targetW, targetH);
+          const code = window.jsQR(imgData.data, targetW, targetH, {
+            inversionAttempts: scanFrameCount % 5 === 0 ? "attemptBoth" : "dontInvert",
+          });
+          if (code && code.data) {
+            detected = code.data;
+          }
+        }
+      }
+
+      if (detected) {
+        handleDetectedToken(detected);
       }
     }
-
-    if (!detected && typeof window.jsQR === "function") {
-      const targetW = Math.min(360, videoEl.videoWidth);
-      const scale = targetW / videoEl.videoWidth;
-      const targetH = Math.max(1, Math.round(videoEl.videoHeight * scale));
-      if (canvasEl.width !== targetW || canvasEl.height !== targetH) {
-        canvasEl.width = targetW;
-        canvasEl.height = targetH;
-      }
-      const ctx = canvasEl.getContext("2d", { willReadFrequently: true });
-      ctx.drawImage(videoEl, 0, 0, targetW, targetH);
-      const imgData = ctx.getImageData(0, 0, targetW, targetH);
-      const code = window.jsQR(imgData.data, targetW, targetH, {
-        inversionAttempts: "dontInvert",
-      });
-      if (code && code.data) {
-        detected = code.data;
-      }
+  } catch (_) {
+    // Never let a transient frame error kill the scan loop
+  } finally {
+    if (mediaStream) {
+      scanTimerId = setTimeout(scanLoop, 70);
     }
-
-    if (detected) {
-      handleDetectedToken(detected);
-    }
-  }
-
-  // Schedule next scan tick (~80ms -> ~12.5 scans/sec, zero UI freeze)
-  if (mediaStream) {
-    scanTimerId = setTimeout(scanLoop, 80);
   }
 }
 
@@ -356,8 +369,8 @@ async function startScanner() {
       mediaStream = await navigator.mediaDevices.getUserMedia({
         video: {
           facingMode: { ideal: "environment" },
-          width: { ideal: 640 },
-          height: { ideal: 480 },
+          width: { ideal: 1280 },
+          height: { ideal: 720 },
         },
         audio: false,
       });
