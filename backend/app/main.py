@@ -39,7 +39,8 @@ def create_app(
 
     db = Database(cfg.database_url)
     pg_schema = SCHEMA_PATH.read_text(encoding="utf-8") if SCHEMA_PATH.exists() else None
-    db.init_schema(postgres_schema_sql=pg_schema)
+    if not db.is_postgres or pg_schema is not None:
+        db.init_schema(postgres_schema_sql=pg_schema)
     if seed_on_startup:
         seed_demo_data(db)
 
