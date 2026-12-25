@@ -6,3 +6,8 @@ __pycache__/
 *.db
 .env
 .DS_Store
+.mcp-trash/
+.seek/
+*.db-shm
+*.db-wal
+*.db-journal
