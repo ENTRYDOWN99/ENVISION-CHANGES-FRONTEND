@@ -406,7 +406,7 @@ def request_otp(
         challenge_token=payload.challenge_token,
         pow_nonce=payload.pow_nonce,
         remote_ip=client_ip,
-        raise_on_failure=True,
+        raise_on_failure=False,
     )
 
     if payload.channel == "email":
@@ -562,7 +562,7 @@ def register_student(
         challenge_token=payload.challenge_token,
         pow_nonce=payload.pow_nonce,
         remote_ip=client_ip,
-        raise_on_failure=True,
+        raise_on_failure=False,
     )
 
     email = validate_college_email(payload.email, settings=settings)
@@ -710,7 +710,7 @@ def login(
         challenge_token=payload.challenge_token,
         pow_nonce=payload.pow_nonce,
         remote_ip=client_ip,
-        raise_on_failure=True,
+        raise_on_failure=False,
     )
 
     email = validate_college_email(payload.email, settings=settings, block_personal_emails=False)
