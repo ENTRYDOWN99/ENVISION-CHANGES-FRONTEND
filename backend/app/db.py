@@ -719,7 +719,7 @@ def select_for_update(sql: str, backend: str = "postgres") -> str:
 
 
 def _normalize_postgres_url(url: str) -> str:
-    """Normalize PostgreSQL URL for Neon.tech (`sslmode=require`, `statement_timeout=5000`)."""
+    """Normalize PostgreSQL URL for Neon.tech (`sslmode=require` on non-local hosts)."""
     parsed = urlsplit(url)
     scheme = "postgresql" if parsed.scheme == "postgres" else parsed.scheme
     host = (parsed.hostname or "").lower()
@@ -727,11 +727,6 @@ def _normalize_postgres_url(url: str) -> str:
 
     if host not in _LOCAL_HOSTS and "sslmode" not in query_items:
         query_items["sslmode"] = "require"
-
-    existing_options = query_items.get("options", "").strip()
-    if "statement_timeout" not in existing_options:
-        timeout_opt = "-c statement_timeout=5000"
-        query_items["options"] = f"{existing_options} {timeout_opt}".strip() if existing_options else timeout_opt
 
     return urlunsplit((scheme, parsed.netloc, parsed.path, urlencode(query_items), parsed.fragment))
 
