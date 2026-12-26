@@ -1,53 +1,24 @@
-import {
-  apiFetch,
-  escapeHtml,
-  formatTimestamp,
-  generateIdempotencyKey,
-  requireAuthPage,
-} from "./api.js";
-import { initShell, showToast } from "./nav.js";
+import { apiFetch, logout, requireRolePage } from "./api.js";
+
+const user = requireRolePage("volunteer");
+if (user) {
+  document.getElementById("volunteer-name").textContent = user.full_name;
+}
+document.getElementById("logout-btn").addEventListener("click", logout);
 
 const alertBox = document.getElementById("vol-alert");
-const freezeNotice = document.getElementById("vol-freeze-notice");
-const volunteerNameBadge = document.getElementById("volunteer-name");
-
-// Tabs & Panels
-const tabProfileBtn = document.getElementById("tab-profile");
-const tabScannerBtn = document.getElementById("tab-scanner");
-const tabHistoryBtn = document.getElementById("tab-history");
-const panelProfile = document.getElementById("panel-profile");
-const panelScanner = document.getElementById("panel-scanner");
-const panelHistory = document.getElementById("panel-history");
-
-// Profile (Locked)
-const profileNameEl = document.getElementById("profile-name");
-const profileEmailEl = document.getElementById("profile-email");
-const profileRoleEl = document.getElementById("profile-role");
-const profileGamesTbody = document.getElementById("profile-games-tbody");
-
-// Scanner Screen 1 & Screen 2
-const screen1 = document.getElementById("scanner-screen-1");
-const screen2 = document.getElementById("scanner-screen-2");
 const gameSelect = document.getElementById("game-select");
 const qrInput = document.getElementById("qr-input");
-const verifyForm = document.getElementById("verify-form");
 const verifyBtn = document.getElementById("verify-btn");
+const verifyEmpty = document.getElementById("verify-empty");
 const verifyLoading = document.getElementById("verify-loading");
 const verifyLoadingText = document.getElementById("verify-loading-text");
+const verifyDetails = document.getElementById("verify-details");
 const verifyBadge = document.getElementById("verify-badge");
-
 const submitForm = document.getElementById("submit-form");
-const resultSelect = document.getElementById("result-select");
-const notesInput = document.getElementById("notes-input");
 const submitBtn = document.getElementById("submit-btn");
-const backToScannerBtn = document.getElementById("back-to-scanner-btn");
-const submitCompleteBox = document.getElementById("submit-complete-box");
-const submitCompleteMsg = document.getElementById("submit-complete-msg");
-const scanNextBtn = document.getElementById("scan-next-btn");
-const legendWinnerPts = document.getElementById("legend-winner-pts");
-const legendParticipantPts = document.getElementById("legend-participant-pts");
+const clearBtn = document.getElementById("clear-btn");
 
-// Camera / Photo scanner controls
 const scanToggleBtn = document.getElementById("scan-toggle-btn");
 const scanPhotoBtn = document.getElementById("scan-photo-btn");
 const qrFileInput = document.getElementById("qr-file-input");
@@ -59,16 +30,10 @@ const scannerEngine = document.getElementById("scanner-engine");
 const videoEl = document.getElementById("qr-video");
 const canvasEl = document.getElementById("qr-canvas");
 
-// History
-const historyCountPill = document.getElementById("history-count-pill");
-const historyTbody = document.getElementById("history-tbody");
-
-let activeTab = "scanner";
-let assignedGames = [];
 let currentVerified = null;
 let currentIdempotencyKey = null;
-let isAuditFrozen = false;
 
+// Performance & deduplication state
 let mediaStream = null;
 let scanTimerId = null;
 let nativeDetector = null;
@@ -76,7 +41,6 @@ let isVerifying = false;
 let isSubmitting = false;
 let lastScanKey = "";
 let lastScanAt = 0;
-let scanFrameCount = 0;
 const SCAN_COOLDOWN_MS = 2800;
 
 function showAlert(message, type = "success") {
@@ -86,7 +50,6 @@ function showAlert(message, type = "success") {
 }
 
 function hideAlert() {
-  alertBox.textContent = "";
   alertBox.classList.add("hidden");
 }
 
@@ -95,218 +58,45 @@ function setScannerPill(text, variant = "neutral") {
   scannerStatusPill.className = `pill pill-${variant}`;
 }
 
-function applyAuditFreezeState(frozen) {
-  isAuditFrozen = Boolean(frozen);
-  freezeNotice.classList.toggle("hidden", !isAuditFrozen);
-  submitBtn.disabled = isAuditFrozen || isSubmitting;
-  if (isAuditFrozen) {
-    submitBtn.textContent = "Frozen (Audit Mode)";
-  } else if (!isSubmitting) {
-    submitBtn.textContent = "Submit";
+function setVerifyBadge(text, variant = "neutral") {
+  if (!text) {
+    verifyBadge.classList.add("hidden");
+    return;
   }
+  verifyBadge.textContent = text;
+  verifyBadge.className = `pill pill-${variant}`;
+  verifyBadge.classList.remove("hidden");
 }
 
-window.addEventListener("envision:audit-mode-changed", (event) => {
-  applyAuditFreezeState(Boolean(event?.detail?.read_only_freeze));
-});
-
-function switchTab(nextTab) {
-  activeTab = nextTab;
-  const tabMap = [
-    ["profile", tabProfileBtn, panelProfile],
-    ["scanner", tabScannerBtn, panelScanner],
-    ["history", tabHistoryBtn, panelHistory],
-  ];
-
-  for (const [id, btn, panel] of tabMap) {
-    const selected = id === nextTab;
-    btn.classList.toggle("is-active", selected);
-    btn.setAttribute("aria-selected", String(selected));
-    panel.classList.toggle("hidden", !selected);
-  }
-
-  if (nextTab !== "scanner") {
-    stopScanner();
-  }
-  if (nextTab === "history") {
-    loadVolunteerHistory(false);
-  } else if (nextTab === "profile") {
-    loadVolunteerProfile(false);
-  }
-}
-
-tabProfileBtn.addEventListener("click", () => switchTab("profile"));
-tabScannerBtn.addEventListener("click", () => switchTab("scanner"));
-tabHistoryBtn.addEventListener("click", () => switchTab("history"));
-
-function showScreen1(clearInput = true) {
+function resetVerificationPanel() {
   currentVerified = null;
   currentIdempotencyKey = null;
   lastScanKey = "";
   lastScanAt = 0;
-
-  screen2.classList.add("hidden");
-  screen1.classList.remove("hidden");
-  submitForm.classList.remove("hidden");
-  submitCompleteBox.classList.add("hidden");
-  notesInput.value = "";
-  resultSelect.value = "participant";
-  if (clearInput) {
-    qrInput.value = "";
-  }
-  setScannerPill("[ SCANNER READY ]", "neutral");
-  qrInput.focus();
+  verifyDetails.classList.add("hidden");
+  submitForm.classList.add("hidden");
+  verifyEmpty.classList.remove("hidden");
+  setVerifyBadge("");
 }
 
-function showScreen2(verifyRes, cleanToken, gameId) {
-  stopScanner();
-  currentVerified = { qr_token: cleanToken, game_id: gameId };
-  currentIdempotencyKey = generateIdempotencyKey("scan");
-
-  const gameMeta = assignedGames.find((g) => Number(g.game_id) === Number(gameId));
-  const winnerPts = Number(gameMeta?.winner_points ?? 10);
-  const participantPts = Number(gameMeta?.participant_points ?? 5);
-
-  legendWinnerPts.textContent = `Winner +${winnerPts}`;
-  legendParticipantPts.textContent = `Participant +${participantPts}`;
-  resultSelect.innerHTML = `
-    <option value="participant">Participant (+${participantPts} points)</option>
-    <option value="winner">Winner (+${winnerPts} points)</option>
-  `;
-
-  document.getElementById("v-student-name").textContent = verifyRes.student_name || "Unknown";
-  document.getElementById("v-college-name").textContent = verifyRes.college_name || "Unknown";
-  document.getElementById("v-game-name").textContent = verifyRes.game_name || "Assigned Game";
-  document.getElementById("v-status-msg").textContent = verifyRes.message || "Verified and eligible";
-
-  verifyBadge.textContent = "ELIGIBLE";
-  verifyBadge.className = "pill pill-winner";
-
-  submitForm.classList.remove("hidden");
-  submitCompleteBox.classList.add("hidden");
-  applyAuditFreezeState(isAuditFrozen);
-
-  screen1.classList.add("hidden");
-  screen2.classList.remove("hidden");
-  resultSelect.focus();
-}
-
-backToScannerBtn.addEventListener("click", () => {
-  hideAlert();
-  showScreen1(true);
-});
-
-scanNextBtn.addEventListener("click", () => {
-  hideAlert();
-  showScreen1(true);
-});
-
-function renderProfileAndGames(profile) {
-  volunteerNameBadge.textContent = profile.full_name || "VOLUNTEER";
-  profileNameEl.textContent = profile.full_name || "—";
-  profileEmailEl.textContent = profile.email || "—";
-  profileRoleEl.textContent = profile.role || "volunteer";
-
-  assignedGames = Array.isArray(profile.assigned_games) ? profile.assigned_games : [];
-
-  if (assignedGames.length === 0) {
-    profileGamesTbody.innerHTML = '<tr><td colspan="4" class="muted">No active games assigned yet.</td></tr>';
-    gameSelect.innerHTML = '<option value="">No games assigned</option>';
-    return;
-  }
-
-  profileGamesTbody.innerHTML = assignedGames
-    .map(
-      (g) => `
-      <tr>
-        <td><strong>${escapeHtml(g.game_name)}</strong></td>
-        <td>${escapeHtml(g.category)}</td>
-        <td class="tabular-nums">+${Number(g.winner_points)}</td>
-        <td class="tabular-nums">+${Number(g.participant_points)}</td>
-      </tr>
-    `
-    )
-    .join("");
-
-  const prevSelected = gameSelect.value;
-  gameSelect.innerHTML = assignedGames
-    .map(
-      (g) =>
-        `<option value="${Number(g.game_id)}">${escapeHtml(g.game_name)} (${escapeHtml(g.category)})</option>`
-    )
-    .join("");
-  if (prevSelected && assignedGames.some((g) => String(g.game_id) === prevSelected)) {
-    gameSelect.value = prevSelected;
-  }
-}
-
-async function loadVolunteerProfile(notifyOnDone = false) {
+async function loadAssignedGames() {
   try {
-    const profile = await apiFetch("/api/volunteer/profile");
-    renderProfileAndGames(profile);
-    if (notifyOnDone) {
-      showToast("Volunteer profile & assigned games refreshed.", "success");
-    }
-  } catch (err) {
-    showAlert(
-      err?.toDisplayString ? err.toDisplayString() : err?.message || "Failed to load volunteer profile",
-      "error"
-    );
-  }
-}
-
-async function loadVolunteerHistory(notifyOnDone = false) {
-  try {
-    const data = await apiFetch("/api/volunteer/history");
-    const items = Array.isArray(data?.items) ? data.items : [];
-    historyCountPill.textContent = `${items.length} RECORDS`;
-
-    if (items.length === 0) {
-      historyTbody.innerHTML = '<tr><td colspan="5" class="muted">No scans or marks recorded yet.</td></tr>';
-      if (notifyOnDone) showToast("History refreshed.", "success");
+    const games = await apiFetch("/api/v1/volunteers/me/games");
+    if (!games || games.length === 0) {
+      gameSelect.innerHTML = '<option value="">No games assigned</option>';
       return;
     }
-
-    historyTbody.innerHTML = items
-      .map((item) => {
-        const isWinner = String(item.result || "").toLowerCase() === "winner";
-        const resultPill = isWinner ? "pill-winner" : "pill-participated";
-        const resultLabel = isWinner ? "Winner" : "Participant";
-        const statusPill = item.is_valid
-          ? '<span class="pill pill-winner">Valid</span>'
-          : '<span class="pill pill-invalid">Reversed</span>';
-
-        return `
-          <tr>
-            <td><strong>${escapeHtml(item.student_name)}</strong></td>
-            <td>${escapeHtml(item.game_name)}</td>
-            <td>
-              <span class="pill ${resultPill}">${escapeHtml(resultLabel)} (+${Number(item.points_awarded)})</span>
-            </td>
-            <td>${statusPill}</td>
-            <td class="mono">${escapeHtml(formatTimestamp(item.created_at))}</td>
-          </tr>
-        `;
-      })
+    gameSelect.innerHTML = games
+      .map((g) => `<option value="${g.game_id}">${g.game_name} (${g.category})</option>`)
       .join("");
-
-    if (notifyOnDone) {
-      showToast("Volunteer history synced.", "success");
-    }
   } catch (err) {
-    showAlert(
-      err?.toDisplayString ? err.toDisplayString() : err?.message || "Failed to load volunteer history",
-      "error"
-    );
+    showAlert(err.message || "Failed to load assigned games", "error");
   }
 }
 
-async function verifyParticipant(qrToken, gameId) {
-  const cleanToken = String(qrToken || "").trim();
-  if (!cleanToken) {
-    showAlert("Please scan or enter a student QR pass token.", "warning");
-    return;
-  }
+async function verifyParticipant(qrToken, gameId, fromScanner = false) {
+  const cleanToken = qrToken.trim();
+  if (!cleanToken) return;
   if (!gameId) {
     showAlert("Please select an assigned game.", "warning");
     return;
@@ -316,70 +106,85 @@ async function verifyParticipant(qrToken, gameId) {
   isVerifying = true;
   verifyBtn.disabled = true;
   hideAlert();
-  verifyLoadingText.textContent = "Verifying student QR pass...";
+  verifyEmpty.classList.add("hidden");
+  verifyLoadingText.textContent = `Verifying ${cleanToken}...`;
   verifyLoading.classList.remove("hidden");
 
+  const tApiStart = performance.now();
   try {
-    const res = await apiFetch("/api/volunteer/qr/verify", {
+    const res = await apiFetch("/api/v1/qr/verify", {
       method: "POST",
       body: JSON.stringify({ qr_token: cleanToken, game_id: gameId }),
     });
+    const apiMs = Math.round(performance.now() - tApiStart);
+
     verifyLoading.classList.add("hidden");
+    verifyDetails.classList.remove("hidden");
+    document.getElementById("v-student-name").textContent = res.student_name || "Unknown";
+    document.getElementById("v-college-name").textContent = res.college_name || "Unknown";
+    document.getElementById("v-game-name").textContent = res.game_name;
+    document.getElementById("v-status-msg").textContent = `${res.message} (${apiMs}ms)`;
 
     if (res.valid && res.eligible) {
-      showScreen2(res, cleanToken, gameId);
-      return;
-    }
-
-    if (res.already_participated) {
-      setScannerPill("Already Participated", "warning");
-      showAlert(`${res.student_name || "Student"}: ${res.message}`, "warning");
+      currentVerified = { qr_token: cleanToken, game_id: gameId };
+      currentIdempotencyKey = `env-${gameId}-${cleanToken}-${Date.now()}`;
+      setVerifyBadge("Eligible", "winner");
+      submitForm.classList.remove("hidden");
+      if (fromScanner && mediaStream) {
+        setScannerPill("Verified — Submit Result", "winner");
+        scannerHint.textContent = "Verified! Submit points or scan the next student.";
+      }
     } else {
-      setScannerPill("Invalid / Expired QR", "invalid");
-      showAlert(res.message || "QR pass verification failed.", "error");
+      currentVerified = null;
+      submitForm.classList.add("hidden");
+      if (res.already_participated) {
+        setVerifyBadge("Already Participated", "warning");
+        showAlert(`${res.student_name}: ${res.message}`, "warning");
+      } else {
+        setVerifyBadge("Invalid QR", "invalid");
+        showAlert(res.message, "error");
+      }
+      if (fromScanner && mediaStream) {
+        setScannerPill("Ready for Next Scan", "participated");
+        scannerHint.textContent = "Scanner stays active — present the next QR pass.";
+      }
     }
   } catch (err) {
     verifyLoading.classList.add("hidden");
-    setScannerPill("Verification Error", "invalid");
-    showAlert(
-      err?.toDisplayString ? err.toDisplayString() : err?.message || "QR verification failed",
-      "error"
-    );
+    setVerifyBadge("Verification Error", "invalid");
+    showAlert(err.message || "QR verification failed. Check connection and retry.", "error");
+    if (fromScanner && mediaStream) {
+      setScannerPill("Ready for Next Scan", "participated");
+    }
   } finally {
     isVerifying = false;
     verifyBtn.disabled = false;
   }
 }
 
-verifyForm.addEventListener("submit", async (e) => {
+document.getElementById("verify-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const gameId = Number(gameSelect.value);
   const qrToken = qrInput.value.trim();
   lastScanKey = `${gameId}:${qrToken}`;
   lastScanAt = Date.now();
-  await verifyParticipant(qrToken, gameId);
+  await verifyParticipant(qrToken, gameId, false);
 });
 
 submitForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   if (!currentVerified || isSubmitting) return;
-  if (isAuditFrozen) {
-    showAlert("AUDIT MODE ACTIVE: Score submissions are frozen until unfrozen by an admin.", "error");
-    return;
-  }
 
   isSubmitting = true;
   submitBtn.disabled = true;
   submitBtn.textContent = "Submitting...";
-  hideAlert();
 
-  const result = resultSelect.value;
-  const notes = notesInput.value.trim();
+  const result = document.getElementById("result-select").value;
+  const notes = document.getElementById("notes-input").value.trim();
 
   try {
-    const res = await apiFetch("/api/volunteer/participation", {
+    const res = await apiFetch("/api/v1/participation", {
       method: "POST",
-      idempotencyKey: currentIdempotencyKey,
       body: JSON.stringify({
         qr_token: currentVerified.qr_token,
         game_id: currentVerified.game_id,
@@ -388,29 +193,38 @@ submitForm.addEventListener("submit", async (e) => {
         notes,
       }),
     });
-
-    verifyBadge.textContent = res.idempotent_replay ? "REPLAY RECORDED" : "RECORDED";
-    verifyBadge.className = "pill pill-winner";
-    document.getElementById("v-status-msg").textContent = `Recorded: ${res.result} (+${res.points_awarded} pts)`;
-
+    showAlert(res.message, "success");
+    setVerifyBadge("Recorded", "winner");
     submitForm.classList.add("hidden");
-    submitCompleteMsg.textContent = res.message || `Recorded ${res.result} (+${res.points_awarded} pts)`;
-    submitCompleteBox.classList.remove("hidden");
-    showToast(res.message || "Marks recorded.", "success");
-
+    document.getElementById("v-status-msg").textContent = `Recorded: ${res.result} (+${res.points_awarded} pts)`;
     currentVerified = null;
     currentIdempotencyKey = null;
-  } catch (err) {
-    if (err?.code === "AUDIT_MODE_ACTIVE" || err?.status === 423) {
-      applyAuditFreezeState(true);
+    qrInput.value = "";
+    document.getElementById("notes-input").value = "";
+
+    // Immediately ready for next student in queue without restarting camera
+    lastScanKey = "";
+    lastScanAt = 0;
+    if (mediaStream) {
+      setScannerPill("Scanning Live", "participated");
+      scannerHint.textContent = "Recorded! Present the next student's QR pass.";
+      scannerViewport.classList.remove("is-detected");
     }
-    showAlert(
-      err?.toDisplayString ? err.toDisplayString() : err?.message || "Failed to submit marks",
-      "error"
-    );
+  } catch (err) {
+    showAlert(err.message || "Failed to record participation", "error");
   } finally {
     isSubmitting = false;
-    applyAuditFreezeState(isAuditFrozen);
+    submitBtn.disabled = false;
+    submitBtn.textContent = "Confirm & Submit Points";
+  }
+});
+
+clearBtn.addEventListener("click", () => {
+  qrInput.value = "";
+  resetVerificationPanel();
+  if (mediaStream) {
+    setScannerPill("Scanning Live", "participated");
+    scannerHint.textContent = "Point camera at the participant's QR pass";
   }
 });
 
@@ -419,7 +233,7 @@ gameSelect.addEventListener("change", () => {
   lastScanAt = 0;
 });
 
-// --- QR Camera & Image Scanner (Hardware BarcodeDetector + optional jsQR) ---
+// --- Persistent High-Speed QR Scanner (Native BarcodeDetector + Downscaled jsQR Fallback) ---
 async function initDetector() {
   if ("BarcodeDetector" in window) {
     try {
@@ -445,7 +259,7 @@ function stopScanner() {
   scannerBox.classList.add("hidden");
   scannerViewport.classList.remove("is-detected");
   scanToggleBtn.textContent = "Start Camera Scan";
-  setScannerPill("[ SCANNER READY ]", "neutral");
+  setScannerPill("Scanner Off", "neutral");
 }
 
 function handleDetectedToken(rawToken) {
@@ -456,6 +270,8 @@ function handleDetectedToken(rawToken) {
   const scanKey = `${gameId}:${token}`;
   const now = Date.now();
 
+  // Deduplicate: ignore if a verification is already in flight, or if the same student is
+  // currently active on screen, or if scanned again within the cooldown window.
   if (isVerifying) return;
   if (currentVerified && currentVerified.qr_token === token && currentVerified.game_id === gameId) return;
   if (scanKey === lastScanKey && now - lastScanAt < SCAN_COOLDOWN_MS) return;
@@ -463,17 +279,20 @@ function handleDetectedToken(rawToken) {
   lastScanKey = scanKey;
   lastScanAt = now;
 
+  // Immediate visual feedback on detection
   scannerViewport.classList.add("is-detected");
-  setScannerPill("QR Detected — Verifying", "winner");
-  scannerHint.textContent = "QR detected — verifying student pass...";
+  setScannerPill(`Detected: ${token}`, "winner");
+  scannerHint.textContent = `QR detected (${token}) — verifying...`;
   qrInput.value = token;
 
   setTimeout(() => {
     scannerViewport.classList.remove("is-detected");
-  }, 500);
+  }, 600);
 
-  verifyParticipant(token, gameId);
+  verifyParticipant(token, gameId, true);
 }
+
+let scanFrameCount = 0;
 
 async function scanLoop() {
   if (!mediaStream) return;
@@ -494,6 +313,7 @@ async function scanLoop() {
         }
       }
 
+      // Full-frame 480px scan (never crops QR corners); fast single pass most frames, attemptBoth every 5th
       if (!detected && typeof window.jsQR === "function") {
         const vw = videoEl.videoWidth;
         const vh = videoEl.videoHeight;
@@ -522,7 +342,7 @@ async function scanLoop() {
       }
     }
   } catch (_) {
-    // Keep scanning on transient frame errors
+    // Never let a transient frame error kill the scan loop
   } finally {
     if (mediaStream) {
       scanTimerId = setTimeout(scanLoop, 70);
@@ -533,7 +353,7 @@ async function scanLoop() {
 async function startScanner() {
   if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     showAlert(
-      'Live camera streaming requires HTTPS or localhost. Use "Scan Photo / Camera" or paste the QR token directly.',
+      "Live camera streaming requires HTTPS or localhost on phones. Use \"Scan Photo / Camera\" right now — it works on every device over Wi-Fi.",
       "warning"
     );
     return;
@@ -545,10 +365,6 @@ async function startScanner() {
 
   try {
     nativeDetector = await initDetector();
-    if (!nativeDetector && typeof window.jsQR !== "function") {
-      throw new Error("In-browser QR camera decoder is unavailable; paste the token or use a Chromium browser.");
-    }
-
     try {
       mediaStream = await navigator.mediaDevices.getUserMedia({
         video: {
@@ -575,12 +391,12 @@ async function startScanner() {
     scanToggleBtn.textContent = "Stop Camera";
     setScannerPill("Scanning Live", "participated");
     scannerHint.textContent = "Point camera at the participant's QR pass";
-    scannerEngine.textContent = nativeDetector ? "Hardware BarcodeDetector" : "Canvas QR Decoder";
+    scannerEngine.textContent = nativeDetector ? "Hardware BarcodeDetector + jsQR" : "Fast Canvas jsQR";
 
     scanLoop();
   } catch (err) {
     stopScanner();
-    showAlert(`Unable to start camera: ${err?.message || err}`, "error");
+    showAlert(`Unable to start camera: ${err.message || err}`, "error");
   } finally {
     scanToggleBtn.disabled = false;
   }
@@ -594,6 +410,7 @@ scanToggleBtn.addEventListener("click", () => {
   }
 });
 
+// Universal cross-device QR photo/camera fallback (works on iOS, Android, and plain HTTP Wi-Fi)
 async function decodeImageFile(file) {
   const imgUrl = URL.createObjectURL(file);
   try {
@@ -616,11 +433,7 @@ async function decodeImageFile(file) {
 
     if (typeof window.jsQR === "function") {
       const ctx = canvasEl.getContext("2d", { willReadFrequently: true });
-      const widths = [
-        Math.min(1000, img.naturalWidth),
-        Math.min(640, img.naturalWidth),
-        Math.min(400, img.naturalWidth),
-      ];
+      const widths = [Math.min(1000, img.naturalWidth), Math.min(640, img.naturalWidth), Math.min(400, img.naturalWidth)];
       for (const targetW of widths) {
         if (targetW < 1) continue;
         const scale = targetW / img.naturalWidth;
@@ -657,51 +470,17 @@ qrFileInput.addEventListener("change", async () => {
     const token = await decodeImageFile(file);
     if (!token) {
       setScannerPill("No QR Found", "invalid");
-      showAlert(
-        "Could not detect a QR code in that photo. Try moving closer or enter the token manually.",
-        "warning"
-      );
+      showAlert("Could not detect a QR code in that photo. Try moving closer with better lighting.", "warning");
       return;
     }
     qrInput.value = token.trim();
     const gameId = Number(gameSelect.value);
-    await verifyParticipant(token.trim(), gameId);
+    setScannerPill(`Detected: ${token.trim()}`, "winner");
+    await verifyParticipant(token.trim(), gameId, true);
   } catch (err) {
     setScannerPill("Read Error", "invalid");
-    showAlert(err?.message || "Unable to read QR image.", "error");
+    showAlert(err.message || "Unable to read QR image.", "error");
   }
 });
 
-window.addEventListener("pagehide", stopScanner);
-
-async function refreshActiveTab(notifyOnDone = false) {
-  await loadVolunteerProfile(false);
-  if (activeTab === "history") {
-    await loadVolunteerHistory(notifyOnDone);
-  } else if (notifyOnDone) {
-    showToast("Volunteer desk synced.", "success");
-  }
-}
-
-async function bootstrap() {
-  const user = await requireAuthPage(["volunteer"]);
-  if (!user) return;
-
-  volunteerNameBadge.textContent = user.full_name || "VOLUNTEER";
-
-  const shell = initShell({
-    subtitle: "VOLUNTEER // DESK",
-    activePage: "volunteer",
-    activePath: "/volunteer",
-    onRefresh: () => refreshActiveTab(true),
-  });
-
-  if (shell && typeof shell.getAuditState === "function") {
-    applyAuditFreezeState(shell.getAuditState().read_only_freeze);
-  }
-
-  switchTab("scanner");
-  await loadVolunteerProfile(false);
-}
-
-bootstrap();
+loadAssignedGames();

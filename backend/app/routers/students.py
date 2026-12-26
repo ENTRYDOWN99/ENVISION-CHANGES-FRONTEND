@@ -1,10 +1,7 @@
-"""Thin student portal endpoints — strictly scoped to the authenticated student."""
-
-from __future__ import annotations
+"""Student endpoints — strictly scoped to the authenticated student's own data."""
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
-from ..config import Settings
 from ..db import Database
 from ..schemas import (
     StudentParticipationItem,
@@ -12,65 +9,35 @@ from ..schemas import (
     StudentProfileResponse,
     StudentQRResponse,
 )
-from ..security import AuthenticatedUser, get_app_settings, get_db, require_student
-from ..services.qr_service import issue_student_qr
+from ..security import AuthenticatedUser, get_db, require_student
+from ..services import RESULT_LABELS
 
-router = APIRouter(tags=["Students"])
-_v2_router = APIRouter(prefix="/api/students", tags=["Students"])
-_v1_router = APIRouter(prefix="/api/v1/students", tags=["Students"])
+router = APIRouter(prefix="/api/v1/students", tags=["Students"])
 
 
-def _student_college_name(user: AuthenticatedUser) -> str:
-    college_name = (user.college_name or user.custom_college_name or "").strip()
-    if not college_name:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail={"code": "COLLEGE_NOT_ASSIGNED", "message": "Student has no assigned college"},
-        )
-    return college_name
-
-
-@_v2_router.get("/me", response_model=StudentProfileResponse)
-@_v1_router.get("/me", response_model=StudentProfileResponse)
-def get_my_profile(
-    user: AuthenticatedUser = Depends(require_student),
-    db: Database = Depends(get_db),
-) -> StudentProfileResponse:
-    college_name = _student_college_name(user)
-    valid_literal = "TRUE" if db.is_postgres else "1"
-    with db.connection() as conn:
-        row = conn.fetchone(
-            f"""
-            SELECT COALESCE(SUM(points), 0) AS total_points
-            FROM participations
-            WHERE student_id = ? AND is_valid = {valid_literal}
-            """,
-            (user.id,),
-        )
-    total_points = int(row["total_points"]) if row is not None else 0
+@router.get("/me", response_model=StudentProfileResponse)
+def get_my_profile(user: AuthenticatedUser = Depends(require_student)) -> StudentProfileResponse:
+    if not user.college_name:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Student has no assigned college")
     return StudentProfileResponse(
-        id=user.id,
         student_name=user.full_name,
+        college_name=user.college_name,
         email=user.email,
-        college_id=user.college_id,
-        college_name=college_name,
-        cc_code=user.cc_code,
-        total_points=total_points,
     )
 
 
-@_v2_router.get("/me/qr", response_model=StudentQRResponse)
-@_v1_router.get("/me/qr", response_model=StudentQRResponse)
-def get_my_qr(
-    user: AuthenticatedUser = Depends(require_student),
-    db: Database = Depends(get_db),
-    settings: Settings = Depends(get_app_settings),
-) -> StudentQRResponse:
-    return issue_student_qr(db, user, settings=settings)
+@router.get("/me/qr", response_model=StudentQRResponse)
+def get_my_qr(user: AuthenticatedUser = Depends(require_student)) -> StudentQRResponse:
+    if not user.college_name or not user.qr_token:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Student QR pass not configured")
+    return StudentQRResponse(
+        student_name=user.full_name,
+        college_name=user.college_name,
+        qr_token=user.qr_token,
+    )
 
 
-@_v2_router.get("/me/participation", response_model=StudentParticipationListResponse)
-@_v1_router.get("/me/participation", response_model=StudentParticipationListResponse)
+@router.get("/me/participation", response_model=StudentParticipationListResponse)
 def get_my_participation(
     user: AuthenticatedUser = Depends(require_student),
     db: Database = Depends(get_db),
@@ -79,14 +46,7 @@ def get_my_participation(
     with db.connection() as conn:
         rows = conn.fetchall(
             f"""
-            SELECT
-                p.id AS participation_id,
-                p.game_id,
-                g.name AS game_name,
-                p.result,
-                p.points,
-                p.is_valid,
-                p.created_at
+            SELECT g.name AS game_name, p.result, p.points, p.created_at
             FROM participations p
             JOIN games g ON g.id = p.game_id
             WHERE p.student_id = ? AND p.is_valid = {valid_literal}
@@ -94,27 +54,17 @@ def get_my_participation(
             """,
             (user.id,),
         )
-
     items = [
         StudentParticipationItem(
-            participation_id=int(row["participation_id"]),
-            game_id=int(row["game_id"]),
-            game_name=str(row["game_name"]),
-            result=str(row["result"]),  # type: ignore[arg-type]
+            game_name=row["game_name"],
+            result=RESULT_LABELS[row["result"]],  # type: ignore[arg-type]
             points_earned=int(row["points"]),
-            is_valid=bool(row["is_valid"]),
-            created_at=str(row["created_at"]),
+            recorded_at=str(row["created_at"]),
         )
         for row in rows
     ]
-    total_points = sum(item.points_earned for item in items)
     return StudentParticipationListResponse(
         student_name=user.full_name,
-        college_name=user.college_name or user.custom_college_name or "",
-        total_points=total_points,
+        college_name=user.college_name or "",
         participations=items,
     )
-
-
-router.include_router(_v2_router)
-router.include_router(_v1_router)
