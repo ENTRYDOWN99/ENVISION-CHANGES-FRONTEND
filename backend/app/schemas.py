@@ -197,6 +197,6 @@ class AuditLogItem(BaseModel):
     actor_name: Optional[str]
     action: str
     entity_type: str
-    entity_id: Optional[int]
+    entity_id: Optional[int | str] = None
     details: dict
     created_at: str
