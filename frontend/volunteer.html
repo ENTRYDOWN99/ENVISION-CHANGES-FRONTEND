@@ -4,7 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Envision 2026 — Volunteer Scoring Portal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/static/css/styles.css" />
+  <link rel="stylesheet" href="/static/css/theme-override.css" />
 </head>
 <body>
   <header class="topbar">
@@ -76,7 +80,7 @@
 
     <div id="section-scanner" class="student-view-stack" data-section-panel="scanner">
       <!-- Screen 1: Locked QR Scanner (always shown first on volunteer login) -->
-      <section id="scanner-stage" class="card card-featured">
+      <section id="scanner-stage" class="card card-featured card--navy">
         <div class="kicker kicker-primary">01 // QR SCANNER</div>
         <div class="card-header">
           <h2>Scanner</h2>
@@ -111,7 +115,7 @@
       </section>
 
       <!-- Screen 2: Verification & Award (only appears after scanning a QR code) -->
-      <section id="verification-stage" class="card card-featured hidden">
+      <section id="verification-stage" class="card card-featured card--light hidden">
         <div class="kicker kicker-primary">02 // PARTICIPANT VERIFICATION</div>
         <div class="card-header">
           <h2>Verification &amp; Award</h2>
@@ -167,7 +171,7 @@
     </div>
 
     <!-- History View -->
-    <section id="section-history" class="card hidden" data-section-panel="history">
+    <section id="section-history" class="card card--cobalt hidden" data-section-panel="history">
       <div class="kicker">02 // SCAN LOG</div>
       <div class="card-header">
         <h2>My Scan History</h2>
@@ -190,7 +194,7 @@
     </section>
 
     <!-- Profile View -->
-    <section id="section-profile" class="card hidden student-view-stack" data-section-panel="profile">
+    <section id="section-profile" class="card card--light hidden student-view-stack" data-section-panel="profile">
       <div class="kicker">03 // PROFILE</div>
       <div class="card-header">
         <h2>Volunteer Profile</h2>

@@ -4,13 +4,68 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Envision 2026 — Inter-College Competition Platform</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/static/css/styles.css" />
+  <link rel="stylesheet" href="/static/css/theme-override.css" />
+  <link rel="stylesheet" href="/static/css/vip-pass.css" />
+  <link rel="stylesheet" href="/static/css/intro.css" />
 </head>
-<body>
+<body class="env-intro-active">
+  <!-- CSI × TSDC High-Energy 4-Panel Rigid Textile Entry Sequence -->
+  <div id="env-intro" class="env-intro" role="presentation" aria-label="CSI cross TSDC presents Envision 2026">
+    <div class="env-intro-plate env-intro-plate--tl"></div>
+    <div class="env-intro-plate env-intro-plate--tr"></div>
+    <div class="env-intro-plate env-intro-plate--bl"></div>
+    <div class="env-intro-plate env-intro-plate--br"></div>
+    <div class="env-intro-tape env-intro-tape--top" aria-hidden="true"></div>
+    <div class="env-intro-tape env-intro-tape--bottom" aria-hidden="true"></div>
+    <div class="env-intro-reticle" aria-hidden="true"></div>
+    <svg class="env-intro-cracks" viewBox="0 0 1200 700" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M600 350 L540 285 L495 300 L420 200 L355 210 L260 110 L170 90 L70 0" stroke="#FFD60A" stroke-width="2.5" fill="none" />
+      <path d="M600 350 L665 270 L725 280 L810 185 L895 195 L990 100 L1115 45 L1200 0" stroke="#FF3D00" stroke-width="2.5" fill="none" />
+      <path d="M600 350 L520 420 L465 405 L380 510 L290 500 L185 615 L75 700" stroke="#FF3D00" stroke-width="2.5" fill="none" />
+      <path d="M600 350 L685 430 L740 420 L835 520 L920 505 L1035 610 L1145 700" stroke="#FFD60A" stroke-width="2.5" fill="none" />
+      <path d="M600 350 L460 345 L390 365 L250 340 L120 360 L0 350" stroke="#FF8C00" stroke-width="2.2" fill="none" />
+      <path d="M600 350 L745 355 L825 330 L965 360 L1085 335 L1200 350" stroke="#FF1744" stroke-width="2.2" fill="none" />
+    </svg>
+    <canvas id="env-intro-sparks" aria-hidden="true"></canvas>
+    <div class="env-intro-shockwave env-intro-shockwave--one"></div>
+    <div class="env-intro-shockwave env-intro-shockwave--two"></div>
+    <div class="env-intro-shockwave env-intro-shockwave--three"></div>
+    <div class="env-intro-slash env-intro-slash--a"></div>
+    <div class="env-intro-slash env-intro-slash--b"></div>
+    <div class="env-intro-flash"></div>
+
+    <div class="env-intro-core">
+      <div class="env-intro-eyebrow">BREACHING // ARENA 2026</div>
+      <div class="env-intro-lockup">
+        <span class="env-intro-word env-intro-word--left" data-text="CSI">CSI</span>
+        <span class="env-intro-x" aria-hidden="true">&times;</span>
+        <span class="env-intro-word env-intro-word--right" data-text="TSDC">TSDC</span>
+      </div>
+      <div class="env-intro-sub">PRESENTS <span>//</span> ENVISION 2026</div>
+      <div class="env-intro-meter">
+        <div class="env-intro-meter-track">
+          <div id="env-intro-meter-fill" class="env-intro-meter-fill"></div>
+        </div>
+        <div class="env-intro-meter-meta">
+          <span>BREACH CHARGE</span>
+          <span id="env-intro-pct">00%</span>
+        </div>
+      </div>
+    </div>
+
+    <button id="env-intro-skip" class="env-intro-skip" type="button">Skip Intro [ESC]</button>
+  </div>
+  <div class="env-scroll-progress" aria-hidden="true">
+    <div id="env-scroll-progress-bar" class="env-scroll-progress-bar"></div>
+  </div>
   <header class="topbar">
     <div class="brand">
       <span class="brand-badge">ENVISION</span>
-      <span class="brand-subtitle">2026 // FEST TELEMETRY</span>
+      <span class="brand-subtitle">CSI &times; TSDC // 2026</span>
     </div>
     <div class="topbar-actions">
       <span class="status-telemetry"><span class="kicker-dot" aria-hidden="true"></span>SYSTEM LIVE</span>
@@ -20,95 +75,226 @@
 
   <main>
     <section class="hero-shell">
+      <canvas id="env-fx-canvas" aria-hidden="true"></canvas>
+      <div class="hero-meta-strip" aria-hidden="true">
+        <span><span class="kicker-dot"></span>EDITION // 2026</span>
+        <span>MODE // COLLEGE VS COLLEGE</span>
+        <span>SECURITY // SERVER-VERIFIED QR</span>
+        <span class="hero-meta-accent">ZERO DUPLICATE SCANS</span>
+      </div>
       <div class="hero-grid">
         <div>
-          <div class="kicker kicker-primary">
-            <span class="kicker-dot" aria-hidden="true"></span>
-            INTER-COLLEGE ARENA // 2026
-          </div>
-          <h1 class="hero-title">Envision 2026</h1>
-          <p class="hero-tagline">College vs college. Every game counts.</p>
+          <div class="hero-intro-row">
+            <div>
+              <div class="kicker kicker-primary">
+                <span class="kicker-dot" aria-hidden="true"></span>
+                INTER-COLLEGE ARENA // 2026
+              </div>
+              <h1 class="hero-title">
+                <span class="env-mask-line"><span>Envision</span></span>
+                <span class="env-mask-line"><span>2026</span></span>
+              </h1>
+              <p class="hero-tagline">College vs college. Every game counts.</p>
 
-          <div class="hero-actions">
-            <a href="#login-card" class="btn btn-primary btn-lg">Login</a>
-            <a href="/signup" class="btn btn-secondary btn-lg">Register</a>
+              <div class="hero-actions">
+                <a href="#login-card" class="btn btn-primary btn-lg">Login</a>
+                <a href="/signup" class="btn btn-secondary btn-lg">Register</a>
+              </div>
+            </div>
+
+            <div id="env-3d-stage" class="env-3d-stage is-auto" aria-label="Interactive 3D Envision cube">
+              <div id="env-3d-rig" class="env-3d-rig">
+                <div class="env-3d-frame env-3d-frame--outer" aria-hidden="true"></div>
+                <div class="env-3d-frame env-3d-frame--inner" aria-hidden="true"></div>
+                <div class="env-3d-core" aria-hidden="true"></div>
+                <div class="env-3d-cube" aria-hidden="true">
+                  <div class="env-3d-face env-3d-face--front">
+                    <svg class="env-3d-qr-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" shape-rendering="crispEdges">
+                      <rect x="2" y="2" width="7" height="7" />
+                      <rect x="4.5" y="4.5" width="2" height="2" fill="currentColor" />
+                      <rect x="15" y="2" width="7" height="7" />
+                      <rect x="17.5" y="4.5" width="2" height="2" fill="currentColor" />
+                      <rect x="2" y="15" width="7" height="7" />
+                      <rect x="4.5" y="17.5" width="2" height="2" fill="currentColor" />
+                      <rect x="13" y="13" width="3" height="3" fill="currentColor" />
+                      <rect x="19" y="13" width="3" height="3" fill="currentColor" />
+                      <rect x="13" y="19" width="3" height="3" fill="currentColor" />
+                      <rect x="17" y="17" width="5" height="5" />
+                    </svg>
+                    <span class="env-3d-face-sub">QR PASS</span>
+                  </div>
+                  <div class="env-3d-face env-3d-face--back">
+                    <span class="env-3d-face-big">2026</span>
+                    <span class="env-3d-face-sub">ENVISION</span>
+                  </div>
+                  <div class="env-3d-face env-3d-face--right">
+                    <span class="env-3d-face-big">+10</span>
+                    <span class="env-3d-face-sub">WINNER</span>
+                  </div>
+                  <div class="env-3d-face env-3d-face--left">
+                    <span class="env-3d-face-big">+5</span>
+                    <span class="env-3d-face-sub">PLAY</span>
+                  </div>
+                  <div class="env-3d-face env-3d-face--top">
+                    <span class="env-3d-face-big">ENV</span>
+                    <span class="env-3d-face-sub">ARENA</span>
+                  </div>
+                  <div class="env-3d-face env-3d-face--bottom">
+                    <span class="env-3d-face-big">QR</span>
+                    <span class="env-3d-face-sub">VERIFIED</span>
+                  </div>
+                </div>
+              </div>
+              <span id="env-3d-telemetry" class="env-3d-telemetry" aria-hidden="true">Drag to rotate</span>
+            </div>
           </div>
 
-          <div class="steps-grid" aria-label="How Envision works">
-            <div class="step-card">
-              <span class="step-num">01 // REGISTER</span>
-              <div class="step-title">Claim College Pass</div>
-              <p class="step-desc">Sign up with your college to mint a unique QR identifier.</p>
+          <div class="vip-timeline" aria-label="How Envision works">
+            <div class="vip-step">
+              <span class="vip-step-dot" aria-hidden="true"></span>
+              <span class="vip-step-num">01</span>
+              <div class="vip-step-title">Register</div>
+              <p class="vip-step-desc">Claim your college QR pass.</p>
             </div>
-            <div class="step-card">
-              <span class="step-num">02 // GET QR</span>
-              <div class="step-title">Carry Digital Ticket</div>
-              <p class="step-desc">Open your high-contrast pass at any active game desk.</p>
+            <div class="vip-step">
+              <span class="vip-step-dot" aria-hidden="true"></span>
+              <span class="vip-step-num">02</span>
+              <div class="vip-step-title">Get QR</div>
+              <p class="vip-step-desc">Carry your digital ticket.</p>
             </div>
-            <div class="step-card">
-              <span class="step-num">03 // PLAY</span>
-              <div class="step-title">Volunteer Verification</div>
-              <p class="step-desc">Booth staff scan once and lock in Winner (+10) or Participant (+5).</p>
+            <div class="vip-step">
+              <span class="vip-step-dot" aria-hidden="true"></span>
+              <span class="vip-step-num">03</span>
+              <div class="vip-step-title">Play</div>
+              <p class="vip-step-desc">Booth staff scan once.</p>
             </div>
-            <div class="step-card">
-              <span class="step-num">04 // SCORE</span>
-              <div class="step-title">College Earns Points</div>
-              <p class="step-desc">Every validated match adds directly to your college standings.</p>
+            <div class="vip-step">
+              <span class="vip-step-dot" aria-hidden="true"></span>
+              <span class="vip-step-num">04</span>
+              <div class="vip-step-title">Score</div>
+              <p class="vip-step-desc">Points hit your college.</p>
             </div>
           </div>
         </div>
 
-        <section id="login-card" class="card card-featured">
-          <div class="kicker">AUTH // PORTAL SIGN IN</div>
-          <div class="card-header">
-            <h2>Sign in to Envision</h2>
-            <span class="pill pill-neutral">JWT AUTH</span>
+        <div class="vip-lanyard-wrap">
+          <div class="vip-strap" aria-hidden="true">
+            <span class="vip-strap-text">CSI&times;TSDC</span>
           </div>
-          <p class="card-copy">QR-based inter-college event management and college scoring.</p>
+          <div class="vip-clasp-ring" aria-hidden="true"></div>
+          <div class="vip-clasp-body" aria-hidden="true"></div>
 
-          <div id="login-error" class="alert alert-error hidden" role="alert"></div>
+          <section id="login-card" class="card card-featured vip-pass">
+            <div class="vip-pass-foil" aria-hidden="true"></div>
+            <div class="vip-pass-slot" aria-hidden="true"></div>
 
-          <form id="login-form">
-            <label for="email">Email</label>
-            <input id="email" type="email" required placeholder="you@example.com" autocomplete="username" />
+            <div class="vip-pass-main">
+              <div class="vip-barcode-rail" aria-hidden="true">
+                <div class="vip-barcode-bars"></div>
+                <span class="vip-barcode-serial">ENV-2026-PASS</span>
+              </div>
 
-            <label for="password">Password</label>
-            <div class="password-field">
-              <input id="password" type="password" required placeholder="Enter password" autocomplete="current-password" />
-              <button
-                id="toggle-password"
-                class="password-toggle"
-                type="button"
-                aria-label="Show password"
-                aria-pressed="false"
-                aria-controls="password"
-              >
-                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true">
-                  <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
-                  <circle cx="12" cy="12" r="3" />
-                </svg>
-                <span>Show</span>
-              </button>
+              <div class="vip-pass-tag-row">
+                <span class="vip-pass-tag">VIP ACCESS // PORTAL</span>
+              </div>
+
+              <div class="vip-pass-head">
+                <div class="vip-emblem" aria-hidden="true">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
+                    <polygon points="12 2 21 7 21 17 12 22 3 17 3 7 12 2" />
+                    <path d="M12 22V12M21 7l-9 5-9-5" />
+                  </svg>
+                </div>
+                <h2 class="vip-pass-title"><span>Envision</span><br />Pass</h2>
+              </div>
+
+              <div id="login-error" class="alert alert-error hidden" role="alert"></div>
+
+              <form id="login-form">
+                <label for="email">Email</label>
+                <input id="email" type="email" required placeholder="you@example.com" autocomplete="username" />
+
+                <label for="password">Password</label>
+                <div class="password-field">
+                  <input id="password" type="password" required placeholder="Enter password" autocomplete="current-password" />
+                  <button
+                    id="toggle-password"
+                    class="password-toggle"
+                    type="button"
+                    aria-label="Show password"
+                    aria-pressed="false"
+                    aria-controls="password"
+                  >
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true">
+                      <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+                      <circle cx="12" cy="12" r="3" />
+                    </svg>
+                    <span>Show</span>
+                  </button>
+                </div>
+
+                <button class="btn btn-primary btn-block" type="submit">Login &rarr;</button>
+              </form>
             </div>
 
-            <button class="btn btn-primary btn-block" type="submit">Login</button>
-          </form>
-
-          <p class="auth-footer">
-            New student? <a href="/signup" class="auth-link">Create Student Account</a>
-          </p>
-
-          <div class="demo-accounts">
-            <strong>DEMO ACCOUNTS</strong> (password: <code>Envision@2026</code>)<br />
-            STUDENT: <code>aarav@ait.edu</code><br />
-            VOLUNTEER: <code>volunteer1@envision.edu</code><br />
-            ADMIN: <code>admin@envision.edu</code>
-          </div>
-        </section>
+            <div class="vip-pass-stub">
+              <div class="vip-notch vip-notch--left" aria-hidden="true"></div>
+              <div class="vip-notch vip-notch--right" aria-hidden="true"></div>
+              <p class="auth-footer">
+                New student? <a href="/signup" class="auth-link">Create Student Account</a>
+              </p>
+              <div class="vip-demo-chips" role="group" aria-label="Quick fill demo accounts">
+                <button type="button" class="vip-demo-chip" data-demo-email="aarav@ait.edu" data-demo-pass="Envision@2026" title="Fill student demo login">Student</button>
+                <button type="button" class="vip-demo-chip" data-demo-email="volunteer1@envision.edu" data-demo-pass="Envision@2026" title="Fill volunteer demo login">Volunteer</button>
+                <button type="button" class="vip-demo-chip" data-demo-email="admin@envision.edu" data-demo-pass="Envision@2026" title="Fill admin demo login">Admin</button>
+              </div>
+              <div class="vip-demo-note">Tap role to fill demo &bull; pass <code>Envision@2026</code></div>
+            </div>
+          </section>
+        </div>
       </div>
     </section>
+
+    <div class="env-marquee" aria-hidden="true">
+      <div class="env-marquee-track">
+        <div class="env-marquee-group">
+          <span class="env-marquee-item">Envision 2026 <span class="env-marquee-sep"></span></span>
+          <span class="env-marquee-item">College vs College <span class="env-marquee-sep"></span></span>
+          <span class="env-marquee-item">Winner +10 Points <span class="env-marquee-sep"></span></span>
+          <span class="env-marquee-item">Participant +5 Points <span class="env-marquee-sep"></span></span>
+          <span class="env-marquee-item">Instant QR Check-In <span class="env-marquee-sep"></span></span>
+          <span class="env-marquee-item">Server-Audited Standings <span class="env-marquee-sep"></span></span>
+        </div>
+        <div class="env-marquee-group">
+          <span class="env-marquee-item">Envision 2026 <span class="env-marquee-sep"></span></span>
+          <span class="env-marquee-item">College vs College <span class="env-marquee-sep"></span></span>
+          <span class="env-marquee-item">Winner +10 Points <span class="env-marquee-sep"></span></span>
+          <span class="env-marquee-item">Participant +5 Points <span class="env-marquee-sep"></span></span>
+          <span class="env-marquee-item">Instant QR Check-In <span class="env-marquee-sep"></span></span>
+          <span class="env-marquee-item">Server-Audited Standings <span class="env-marquee-sep"></span></span>
+        </div>
+      </div>
+    </div>
   </main>
 
+  <footer class="env-footer env-reveal">
+    <div class="env-footer-inner">
+      <div class="env-footer-top">
+        <p class="env-footer-wordmark">ENVISION <span>2026</span></p>
+        <div class="env-footer-links">
+          <a href="#login-card" class="btn btn-primary btn-sm">Login</a>
+          <a href="/signup" class="btn btn-secondary btn-sm">Register</a>
+        </div>
+      </div>
+      <div class="env-footer-bottom">
+        <span>Inter-College Event Platform // QR Verified</span>
+        <span>Strictly College vs College Standings</span>
+      </div>
+    </div>
+  </footer>
+
   <script type="module" src="/static/js/login.js"></script>
+  <script type="module" src="/static/js/effects3d.js"></script>
+  <script src="/static/js/intro.js"></script>
 </body>
 </html>

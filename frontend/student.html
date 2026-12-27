@@ -4,7 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Envision 2026 — Student Pass &amp; Participation</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/static/css/styles.css" />
+  <link rel="stylesheet" href="/static/css/theme-override.css" />
 </head>
 <body>
   <header class="topbar">
@@ -75,7 +79,7 @@
     <div id="student-error" class="alert alert-error hidden" role="alert"></div>
 
     <div class="student-view-stack">
-      <section id="section-profile" class="card hidden" data-section-panel="profile">
+      <section id="section-profile" class="card card--light hidden" data-section-panel="profile">
         <div class="kicker">01 // PROFILE</div>
         <div class="card-header">
           <h2>Participant Profile</h2>
@@ -99,7 +103,7 @@
         </p>
       </section>
 
-      <section id="section-scanner" class="card card-featured-primary" data-section-panel="scanner">
+      <section id="section-scanner" class="card card-featured-primary card--navy" data-section-panel="scanner">
         <div class="kicker kicker-primary">02 // SCANNER &amp; QR PASS</div>
         <div class="card-header">
           <h2>Event Pass Code</h2>
@@ -117,7 +121,7 @@
         </div>
       </section>
 
-      <section id="section-history" class="card hidden" data-section-panel="history">
+      <section id="section-history" class="card card--cobalt hidden" data-section-panel="history">
         <div class="kicker">03 // PERSONAL LOG</div>
         <div class="card-header">
           <h2>My Participation History</h2>
