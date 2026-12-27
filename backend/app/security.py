@@ -5,6 +5,7 @@ from dataclasses import dataclass
 import hashlib
 import hmac
 import json
+import re
 import time
 from typing import Any, Callable, Optional
 
@@ -50,6 +51,26 @@ def validate_college_email(email: str) -> str:
             detail="Please enter a valid email address",
         )
     return clean
+
+
+def validate_phone(phone: str) -> str:
+    cleaned = re.sub(r"[\s\-().]", "", phone.strip())
+    if not re.fullmatch(r"\+?\d{10,15}", cleaned):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Please enter a valid phone number (10-15 digits)",
+        )
+    return cleaned
+
+
+def validate_cc_code(cc_code: str) -> str:
+    cleaned = cc_code.strip().upper()
+    if not re.fullmatch(r"[A-Z0-9][A-Z0-9_\-/]{1,63}", cleaned):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="CC code must be 2-64 characters using letters, numbers, '-', '_', or '/'",
+        )
+    return cleaned
 
 
 def hash_password(password: str) -> str:
@@ -119,6 +140,8 @@ class AuthenticatedUser:
     college_id: Optional[int]
     college_name: Optional[str]
     qr_token: Optional[str]
+    phone: Optional[str] = None
+    cc_code: Optional[str] = None
 
 
 def get_db(request: Request) -> Database:
@@ -156,7 +179,8 @@ def get_current_user(
     with db.connection() as conn:
         row = conn.fetchone(
             """
-            SELECT u.id, u.email, u.full_name, u.role, u.college_id, u.qr_token, u.is_active,
+            SELECT u.id, u.email, u.full_name, u.role, u.college_id, u.qr_token,
+                   u.phone, u.cc_code, u.is_active,
                    c.name AS college_name
             FROM users u
             LEFT JOIN colleges c ON c.id = u.college_id
@@ -178,6 +202,8 @@ def get_current_user(
         college_id=row["college_id"],
         college_name=row["college_name"],
         qr_token=row["qr_token"],
+        phone=row["phone"],
+        cc_code=row["cc_code"],
     )
     _USER_CACHE[user_id] = (auth_user, now + _USER_CACHE_TTL)
     return auth_user

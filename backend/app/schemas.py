@@ -16,6 +16,8 @@ class UserProfile(BaseModel):
     full_name: str
     role: Literal["student", "volunteer", "admin"]
     college_name: Optional[str] = None
+    phone: Optional[str] = None
+    cc_code: Optional[str] = None
 
 
 class LoginResponse(BaseModel):
@@ -33,7 +35,10 @@ class CollegeOption(BaseModel):
 class StudentRegisterRequest(BaseModel):
     full_name: str = Field(..., min_length=2, max_length=255)
     email: str = Field(..., min_length=3, max_length=255)
+    phone: str = Field(..., min_length=1, max_length=32)
+    cc_code: str = Field(..., min_length=1, max_length=64)
     password: str = Field(..., min_length=6, max_length=255)
+    confirm_password: str = Field(..., min_length=1, max_length=255)
     college_id: int = Field(..., gt=0)
 
 
@@ -61,6 +66,8 @@ class StudentProfileResponse(BaseModel):
     student_name: str
     college_name: str
     email: str
+    phone: Optional[str] = None
+    cc_code: Optional[str] = None
 
 
 class StudentQRResponse(BaseModel):
@@ -88,6 +95,23 @@ class AssignedGameItem(BaseModel):
     game_name: str
     category: str
     description: str
+
+
+class VolunteerHistoryItem(BaseModel):
+    participation_id: int
+    student_name: str
+    college_name: str
+    game_name: str
+    result: Literal["Winner", "Participated"]
+    points_awarded: int
+    is_valid: bool
+    notes: str
+    recorded_at: str
+
+
+class VolunteerHistoryResponse(BaseModel):
+    volunteer_name: str
+    records: list[VolunteerHistoryItem]
 
 
 class QRVerifyRequest(BaseModel):

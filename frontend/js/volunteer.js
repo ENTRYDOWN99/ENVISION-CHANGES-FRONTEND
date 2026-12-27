@@ -8,9 +8,158 @@ document.getElementById("logout-btn").addEventListener("click", logout);
 
 const alertBox = document.getElementById("vol-alert");
 const gameSelect = document.getElementById("game-select");
-const qrInput = document.getElementById("qr-input");
-const verifyBtn = document.getElementById("verify-btn");
-const verifyEmpty = document.getElementById("verify-empty");
+
+// --- Top-left Main Menu Drawer & Section Navigation ---
+const menuBtn = document.getElementById("volunteer-menu-btn");
+const menuCloseBtn = document.getElementById("volunteer-menu-close");
+const navDrawer = document.getElementById("volunteer-nav-drawer");
+const navBackdrop = document.getElementById("volunteer-nav-backdrop");
+const pageTitle = document.getElementById("volunteer-page-title");
+const pageSubtitle = document.getElementById("volunteer-page-subtitle");
+const navItems = Array.from(document.querySelectorAll(".drawer-nav-item[data-section]"));
+const sectionPanels = Array.from(document.querySelectorAll("[data-section-panel]"));
+const historyTbody = document.getElementById("volunteer-history-tbody");
+const historyRefreshBtn = document.getElementById("history-refresh-btn");
+
+const SECTION_META = {
+  scanner: {
+    title: "Scanner",
+    subtitle: "Scan the participant's QR pass to open verification and award points.",
+  },
+  history: {
+    title: "History",
+    subtitle: "Participations recorded from your volunteer desk.",
+  },
+  profile: {
+    title: "Profile",
+    subtitle: "Your volunteer account details and assigned games.",
+  },
+};
+
+function escapeHtml(str) {
+  return String(str ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
+function setMenuOpen(isOpen) {
+  navDrawer.classList.toggle("is-open", isOpen);
+  navDrawer.setAttribute("aria-hidden", String(!isOpen));
+  navBackdrop.classList.toggle("hidden", !isOpen);
+  menuBtn.setAttribute("aria-expanded", String(isOpen));
+}
+
+function showSection(sectionKey, updateHash = true) {
+  const target = SECTION_META[sectionKey] ? sectionKey : "scanner";
+  pageTitle.textContent = SECTION_META[target].title;
+  pageSubtitle.textContent = SECTION_META[target].subtitle;
+
+  if (target !== "scanner") {
+    if (typeof mediaStream !== "undefined" && mediaStream) {
+      stopScanner();
+    }
+  } else if (typeof showScannerStage === "function") {
+    showScannerStage(false);
+  }
+
+  sectionPanels.forEach((panel) => {
+    panel.classList.toggle("hidden", panel.getAttribute("data-section-panel") !== target);
+  });
+
+  navItems.forEach((btn) => {
+    const active = btn.getAttribute("data-section") === target;
+    btn.classList.toggle("is-active", active);
+    if (active) {
+      btn.setAttribute("aria-current", "page");
+    } else {
+      btn.removeAttribute("aria-current");
+    }
+  });
+
+  if (target === "history") {
+    loadVolunteerHistory();
+  } else if (target === "profile") {
+    loadVolunteerProfile();
+  }
+
+  if (updateHash && window.location.hash !== `#${target}`) {
+    window.history.replaceState(null, "", `#${target}`);
+  }
+}
+
+menuBtn.addEventListener("click", () => {
+  const isOpen = navDrawer.classList.contains("is-open");
+  setMenuOpen(!isOpen);
+});
+menuCloseBtn.addEventListener("click", () => setMenuOpen(false));
+navBackdrop.addEventListener("click", () => setMenuOpen(false));
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && navDrawer.classList.contains("is-open")) {
+    setMenuOpen(false);
+    menuBtn.focus();
+  }
+});
+
+navItems.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    showSection(btn.getAttribute("data-section"));
+    setMenuOpen(false);
+  });
+});
+
+window.addEventListener("hashchange", () => {
+  showSection(window.location.hash.replace(/^#/, ""), false);
+});
+
+async function loadVolunteerHistory() {
+  try {
+    const data = await apiFetch("/api/v1/volunteers/me/history");
+    if (!data.records || data.records.length === 0) {
+      historyTbody.innerHTML = '<tr><td colspan="3" class="muted">No scans recorded yet.</td></tr>';
+      return;
+    }
+    historyTbody.innerHTML = data.records
+      .map((r, idx) => `
+          <tr>
+            <td class="mono">${idx + 1}</td>
+            <td><strong>${escapeHtml(r.student_name)}</strong></td>
+            <td>${escapeHtml(r.game_name)}</td>
+          </tr>
+        `)
+      .join("");
+  } catch (err) {
+    historyTbody.innerHTML = `<tr><td colspan="3" class="muted">${escapeHtml(err.message || "Failed to load history")}</td></tr>`;
+  }
+}
+
+async function loadVolunteerProfile() {
+  try {
+    const [me, games] = await Promise.all([
+      apiFetch("/api/v1/auth/me"),
+      apiFetch("/api/v1/volunteers/me/games"),
+    ]);
+    document.getElementById("profile-name").textContent = me.full_name;
+    document.getElementById("profile-email").textContent = me.email;
+    document.getElementById("profile-role").textContent = me.role.toUpperCase();
+    const gamesList = document.getElementById("profile-games-list");
+    if (!games || games.length === 0) {
+      gamesList.innerHTML = '<span class="muted">No games assigned.</span>';
+    } else {
+      gamesList.innerHTML = games
+        .map((g) => `<span class="pill pill-participated">${escapeHtml(g.game_name)} (${escapeHtml(g.category)})</span>`)
+        .join("");
+    }
+  } catch (err) {
+    showAlert(err.message || "Failed to load profile", "error");
+  }
+}
+
+historyRefreshBtn.addEventListener("click", loadVolunteerHistory);
+const scannerStage = document.getElementById("scanner-stage");
+const verificationStage = document.getElementById("verification-stage");
 const verifyLoading = document.getElementById("verify-loading");
 const verifyLoadingText = document.getElementById("verify-loading-text");
 const verifyDetails = document.getElementById("verify-details");
@@ -18,11 +167,12 @@ const verifyBadge = document.getElementById("verify-badge");
 const submitForm = document.getElementById("submit-form");
 const submitBtn = document.getElementById("submit-btn");
 const clearBtn = document.getElementById("clear-btn");
+const backToScannerWrap = document.getElementById("back-to-scanner-wrap");
+const backToScannerBtn = document.getElementById("back-to-scanner-btn");
 
 const scanToggleBtn = document.getElementById("scan-toggle-btn");
 const scanPhotoBtn = document.getElementById("scan-photo-btn");
 const qrFileInput = document.getElementById("qr-file-input");
-const scannerBox = document.getElementById("scanner-box");
 const scannerViewport = document.getElementById("scanner-viewport");
 const scannerStatusPill = document.getElementById("scanner-status-pill");
 const scannerHint = document.getElementById("scanner-hint");
@@ -32,6 +182,7 @@ const canvasEl = document.getElementById("qr-canvas");
 
 let currentVerified = null;
 let currentIdempotencyKey = null;
+let resumeCameraAfterVerify = false;
 
 // Performance & deduplication state
 let mediaStream = null;
@@ -73,10 +224,42 @@ function resetVerificationPanel() {
   currentIdempotencyKey = null;
   lastScanKey = "";
   lastScanAt = 0;
+  verifyLoading.classList.add("hidden");
   verifyDetails.classList.add("hidden");
   submitForm.classList.add("hidden");
-  verifyEmpty.classList.remove("hidden");
+  backToScannerWrap.classList.add("hidden");
+  document.getElementById("v-student-name").textContent = "—";
+  document.getElementById("v-college-name").textContent = "—";
+  document.getElementById("v-game-name").textContent = "—";
+  document.getElementById("v-status-msg").textContent = "—";
   setVerifyBadge("");
+}
+
+function showScannerStage(autoRestartCamera = false) {
+  resetVerificationPanel();
+  verificationStage.classList.add("hidden");
+  scannerStage.classList.remove("hidden");
+  pageTitle.textContent = SECTION_META.scanner.title;
+  pageSubtitle.textContent = SECTION_META.scanner.subtitle;
+  scannerViewport.classList.remove("is-detected");
+  if (autoRestartCamera && resumeCameraAfterVerify && !mediaStream) {
+    resumeCameraAfterVerify = false;
+    startScanner();
+  } else if (!mediaStream) {
+    setScannerPill("Scanner Ready", "neutral");
+    scannerHint.textContent = "Point camera at the participant's QR pass";
+  }
+}
+
+function showVerificationStage() {
+  resumeCameraAfterVerify = Boolean(mediaStream);
+  if (mediaStream) {
+    stopScanner();
+  }
+  scannerStage.classList.add("hidden");
+  verificationStage.classList.remove("hidden");
+  pageTitle.textContent = "Verification & Award";
+  pageSubtitle.textContent = "Review participant details and submit the match result.";
 }
 
 async function loadAssignedGames() {
@@ -94,7 +277,7 @@ async function loadAssignedGames() {
   }
 }
 
-async function verifyParticipant(qrToken, gameId, fromScanner = false) {
+async function verifyParticipant(qrToken, gameId) {
   const cleanToken = qrToken.trim();
   if (!cleanToken) return;
   if (!gameId) {
@@ -104,9 +287,11 @@ async function verifyParticipant(qrToken, gameId, fromScanner = false) {
   if (isVerifying) return;
 
   isVerifying = true;
-  verifyBtn.disabled = true;
   hideAlert();
-  verifyEmpty.classList.add("hidden");
+  showVerificationStage();
+  verifyDetails.classList.add("hidden");
+  submitForm.classList.add("hidden");
+  backToScannerWrap.classList.add("hidden");
   verifyLoadingText.textContent = `Verifying ${cleanToken}...`;
   verifyLoading.classList.remove("hidden");
 
@@ -130,13 +315,11 @@ async function verifyParticipant(qrToken, gameId, fromScanner = false) {
       currentIdempotencyKey = `env-${gameId}-${cleanToken}-${Date.now()}`;
       setVerifyBadge("Eligible", "winner");
       submitForm.classList.remove("hidden");
-      if (fromScanner && mediaStream) {
-        setScannerPill("Verified — Submit Result", "winner");
-        scannerHint.textContent = "Verified! Submit points or scan the next student.";
-      }
+      backToScannerWrap.classList.add("hidden");
     } else {
       currentVerified = null;
       submitForm.classList.add("hidden");
+      backToScannerWrap.classList.remove("hidden");
       if (res.already_participated) {
         setVerifyBadge("Already Participated", "warning");
         showAlert(`${res.student_name}: ${res.message}`, "warning");
@@ -144,32 +327,17 @@ async function verifyParticipant(qrToken, gameId, fromScanner = false) {
         setVerifyBadge("Invalid QR", "invalid");
         showAlert(res.message, "error");
       }
-      if (fromScanner && mediaStream) {
-        setScannerPill("Ready for Next Scan", "participated");
-        scannerHint.textContent = "Scanner stays active — present the next QR pass.";
-      }
     }
   } catch (err) {
     verifyLoading.classList.add("hidden");
+    verifyDetails.classList.remove("hidden");
+    backToScannerWrap.classList.remove("hidden");
     setVerifyBadge("Verification Error", "invalid");
     showAlert(err.message || "QR verification failed. Check connection and retry.", "error");
-    if (fromScanner && mediaStream) {
-      setScannerPill("Ready for Next Scan", "participated");
-    }
   } finally {
     isVerifying = false;
-    verifyBtn.disabled = false;
   }
 }
-
-document.getElementById("verify-form").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const gameId = Number(gameSelect.value);
-  const qrToken = qrInput.value.trim();
-  lastScanKey = `${gameId}:${qrToken}`;
-  lastScanAt = Date.now();
-  await verifyParticipant(qrToken, gameId, false);
-});
 
 submitForm.addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -194,22 +362,9 @@ submitForm.addEventListener("submit", async (e) => {
       }),
     });
     showAlert(res.message, "success");
-    setVerifyBadge("Recorded", "winner");
-    submitForm.classList.add("hidden");
-    document.getElementById("v-status-msg").textContent = `Recorded: ${res.result} (+${res.points_awarded} pts)`;
-    currentVerified = null;
-    currentIdempotencyKey = null;
-    qrInput.value = "";
+    loadVolunteerHistory();
     document.getElementById("notes-input").value = "";
-
-    // Immediately ready for next student in queue without restarting camera
-    lastScanKey = "";
-    lastScanAt = 0;
-    if (mediaStream) {
-      setScannerPill("Scanning Live", "participated");
-      scannerHint.textContent = "Recorded! Present the next student's QR pass.";
-      scannerViewport.classList.remove("is-detected");
-    }
+    showScannerStage(true);
   } catch (err) {
     showAlert(err.message || "Failed to record participation", "error");
   } finally {
@@ -220,12 +375,14 @@ submitForm.addEventListener("submit", async (e) => {
 });
 
 clearBtn.addEventListener("click", () => {
-  qrInput.value = "";
-  resetVerificationPanel();
-  if (mediaStream) {
-    setScannerPill("Scanning Live", "participated");
-    scannerHint.textContent = "Point camera at the participant's QR pass";
-  }
+  hideAlert();
+  document.getElementById("notes-input").value = "";
+  showScannerStage(true);
+});
+
+backToScannerBtn.addEventListener("click", () => {
+  hideAlert();
+  showScannerStage(true);
 });
 
 gameSelect.addEventListener("change", () => {
@@ -256,10 +413,9 @@ function stopScanner() {
     mediaStream = null;
   }
   videoEl.srcObject = null;
-  scannerBox.classList.add("hidden");
   scannerViewport.classList.remove("is-detected");
   scanToggleBtn.textContent = "Start Camera Scan";
-  setScannerPill("Scanner Off", "neutral");
+  setScannerPill("Scanner Ready", "neutral");
 }
 
 function handleDetectedToken(rawToken) {
@@ -283,13 +439,12 @@ function handleDetectedToken(rawToken) {
   scannerViewport.classList.add("is-detected");
   setScannerPill(`Detected: ${token}`, "winner");
   scannerHint.textContent = `QR detected (${token}) — verifying...`;
-  qrInput.value = token;
 
   setTimeout(() => {
     scannerViewport.classList.remove("is-detected");
   }, 600);
 
-  verifyParticipant(token, gameId, true);
+  verifyParticipant(token, gameId);
 }
 
 let scanFrameCount = 0;
@@ -387,7 +542,6 @@ async function startScanner() {
     videoEl.srcObject = mediaStream;
     await videoEl.play();
 
-    scannerBox.classList.remove("hidden");
     scanToggleBtn.textContent = "Stop Camera";
     setScannerPill("Scanning Live", "participated");
     scannerHint.textContent = "Point camera at the participant's QR pass";
@@ -473,10 +627,9 @@ qrFileInput.addEventListener("change", async () => {
       showAlert("Could not detect a QR code in that photo. Try moving closer with better lighting.", "warning");
       return;
     }
-    qrInput.value = token.trim();
     const gameId = Number(gameSelect.value);
     setScannerPill(`Detected: ${token.trim()}`, "winner");
-    await verifyParticipant(token.trim(), gameId, true);
+    await verifyParticipant(token.trim(), gameId);
   } catch (err) {
     setScannerPill("Read Error", "invalid");
     showAlert(err.message || "Unable to read QR image.", "error");
@@ -484,3 +637,4 @@ qrFileInput.addEventListener("change", async () => {
 });
 
 loadAssignedGames();
+showSection(window.location.hash.replace(/^#/, ""), false);

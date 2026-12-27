@@ -11,9 +11,11 @@ from ..schemas import (
     ParticipationSubmitResponse,
     QRVerifyRequest,
     QRVerifyResponse,
+    VolunteerHistoryItem,
+    VolunteerHistoryResponse,
 )
 from ..security import AuthenticatedUser, get_db, require_volunteer
-from ..services import submit_participation, verify_qr_for_game
+from ..services import RESULT_LABELS, submit_participation, verify_qr_for_game
 
 router = APIRouter(prefix="/api/v1", tags=["Volunteers"])
 
@@ -48,6 +50,50 @@ def get_assigned_games(
         )
         for r in rows
     ]
+
+
+@router.get("/volunteers/me/history", response_model=VolunteerHistoryResponse)
+def get_volunteer_history(
+    user: AuthenticatedUser = Depends(require_volunteer),
+    db: Database = Depends(get_db),
+) -> VolunteerHistoryResponse:
+    with db.connection() as conn:
+        rows = conn.fetchall(
+            """
+            SELECT
+                p.id AS participation_id,
+                s.full_name AS student_name,
+                c.name AS college_name,
+                g.name AS game_name,
+                p.result,
+                p.points,
+                p.is_valid,
+                p.notes,
+                p.created_at
+            FROM participations p
+            JOIN users s ON s.id = p.student_id
+            JOIN colleges c ON c.id = s.college_id
+            JOIN games g ON g.id = p.game_id
+            WHERE p.volunteer_id = ?
+            ORDER BY p.created_at DESC, p.id DESC
+            """,
+            (user.id,),
+        )
+    records = [
+        VolunteerHistoryItem(
+            participation_id=int(r["participation_id"]),
+            student_name=r["student_name"],
+            college_name=r["college_name"],
+            game_name=r["game_name"],
+            result=RESULT_LABELS[r["result"]],  # type: ignore[arg-type]
+            points_awarded=int(r["points"]),
+            is_valid=bool(r["is_valid"]),
+            notes=r["notes"],
+            recorded_at=str(r["created_at"]),
+        )
+        for r in rows
+    ]
+    return VolunteerHistoryResponse(volunteer_name=user.full_name, records=records)
 
 
 @router.post("/qr/verify", response_model=QRVerifyResponse)

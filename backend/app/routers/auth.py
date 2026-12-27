@@ -20,7 +20,9 @@ from ..security import (
     get_current_user,
     get_db,
     hash_password,
+    validate_cc_code,
     validate_college_email,
+    validate_phone,
     verify_password,
 )
 
@@ -40,7 +42,7 @@ def login(
         user = conn.fetchone(
             """
             SELECT u.id, u.email, u.full_name, u.password_hash, u.role, u.is_active,
-                   c.name AS college_name
+                   u.phone, u.cc_code, c.name AS college_name
             FROM users u
             LEFT JOIN colleges c ON c.id = u.college_id
             WHERE LOWER(u.email) = LOWER(?)
@@ -67,6 +69,8 @@ def login(
             full_name=user["full_name"],
             role=user["role"],
             college_name=user["college_name"],
+            phone=user["phone"],
+            cc_code=user["cc_code"],
         ),
     )
 
@@ -79,6 +83,8 @@ def me(user: AuthenticatedUser = Depends(get_current_user)) -> UserProfile:
         full_name=user.full_name,
         role=user.role,  # type: ignore[arg-type]
         college_name=user.college_name,
+        phone=user.phone,
+        cc_code=user.cc_code,
     )
 
 
@@ -98,6 +104,13 @@ def register_student(
     settings: Settings = Depends(get_app_settings),
 ) -> LoginResponse:
     email = validate_college_email(payload.email)
+    phone = validate_phone(payload.phone)
+    cc_code = validate_cc_code(payload.cc_code)
+    if payload.password != payload.confirm_password:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Passwords do not match",
+        )
     with db.transaction() as conn:
         college = conn.fetchone("SELECT id, name, code FROM colleges WHERE id = ?", (payload.college_id,))
         if college is None:
@@ -108,13 +121,18 @@ def register_student(
         try:
             user_id = conn.insert_and_get_id(
                 """
-                INSERT INTO users (email, full_name, password_hash, role, college_id, qr_token)
-                VALUES (?, ?, ?, 'student', ?, ?)
+                INSERT INTO users (email, full_name, password_hash, role, college_id, phone, cc_code, qr_token)
+                VALUES (?, ?, ?, 'student', ?, ?, ?, ?)
                 """,
-                (email, payload.full_name.strip(), pw_hash, int(college["id"]), qr_token),
+                (email, payload.full_name.strip(), pw_hash, int(college["id"]), phone, cc_code, qr_token),
             )
-        except DuplicateRecordError:
-            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email is already registered")
+        except DuplicateRecordError as exc:
+            detail = (
+                "Phone number is already registered"
+                if "phone" in str(exc).lower()
+                else "Email is already registered"
+            )
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=detail)
 
     token = create_access_token(user_id=user_id, role="student", email=email, settings=settings)
     return LoginResponse(
@@ -125,5 +143,7 @@ def register_student(
             full_name=payload.full_name.strip(),
             role="student",
             college_name=college["name"],
+            phone=phone,
+            cc_code=cc_code,
         ),
     )

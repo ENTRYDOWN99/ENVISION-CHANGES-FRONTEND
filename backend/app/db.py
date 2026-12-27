@@ -34,6 +34,8 @@ CREATE TABLE IF NOT EXISTS users (
     password_hash TEXT NOT NULL,
     role TEXT NOT NULL CHECK (role IN ('student', 'volunteer', 'admin')),
     college_id INTEGER REFERENCES colleges(id) ON DELETE RESTRICT,
+    phone TEXT,
+    cc_code TEXT,
     qr_token TEXT UNIQUE,
     is_active INTEGER NOT NULL DEFAULT 1,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -301,5 +303,13 @@ class Database:
                 raw = self._connect_raw()
                 try:
                     raw.executescript(SQLITE_SCHEMA)
+                    cols = {row[1] for row in raw.execute("PRAGMA table_info(users);").fetchall()}
+                    if "phone" not in cols:
+                        raw.execute("ALTER TABLE users ADD COLUMN phone TEXT;")
+                    if "cc_code" not in cols:
+                        raw.execute("ALTER TABLE users ADD COLUMN cc_code TEXT;")
+                    raw.execute(
+                        "CREATE UNIQUE INDEX IF NOT EXISTS idx_users_phone ON users(phone) WHERE phone IS NOT NULL;"
+                    )
                 finally:
                     raw.close()

@@ -23,6 +23,8 @@ def get_my_profile(user: AuthenticatedUser = Depends(require_student)) -> Studen
         student_name=user.full_name,
         college_name=user.college_name,
         email=user.email,
+        phone=user.phone,
+        cc_code=user.cc_code,
     )
 
 

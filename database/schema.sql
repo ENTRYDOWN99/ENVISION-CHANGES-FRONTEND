@@ -15,6 +15,8 @@ CREATE TABLE IF NOT EXISTS users (
     password_hash TEXT NOT NULL,
     role VARCHAR(32) NOT NULL CHECK (role IN ('student', 'volunteer', 'admin')),
     college_id INTEGER REFERENCES colleges(id) ON DELETE RESTRICT,
+    phone VARCHAR(32),
+    cc_code VARCHAR(64),
     qr_token VARCHAR(128) UNIQUE,
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -74,6 +76,9 @@ CREATE TABLE IF NOT EXISTS audit_logs (
 CREATE INDEX IF NOT EXISTS idx_users_role ON users(role);
 CREATE INDEX IF NOT EXISTS idx_users_college_id ON users(college_id);
 CREATE INDEX IF NOT EXISTS idx_users_qr_token ON users(qr_token);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS phone VARCHAR(32);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS cc_code VARCHAR(64);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_phone ON users(phone) WHERE phone IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_volunteer_assignments_volunteer ON volunteer_game_assignments(volunteer_id);
 CREATE INDEX IF NOT EXISTS idx_participations_student ON participations(student_id);
 CREATE INDEX IF NOT EXISTS idx_participations_game ON participations(game_id);

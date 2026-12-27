@@ -167,6 +167,140 @@ code {
   flex-wrap: wrap;
 }
 
+.topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.menu-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 36px;
+  padding: 0.4rem 0.7rem;
+  border-radius: 2px;
+  border: 1px solid var(--border);
+  background: var(--surface-secondary);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: border-color 150ms ease, color 150ms ease;
+}
+
+.menu-toggle-btn:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgba(14, 14, 13, 0.72);
+}
+
+.side-drawer {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  z-index: 50;
+  width: min(280px, 82vw);
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  padding: 1rem;
+  transform: translateX(-100%);
+  transition: transform 200ms ease;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.side-drawer.is-open {
+  transform: translateX(0);
+}
+
+.side-drawer-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.drawer-close-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  background: var(--surface-secondary);
+  color: var(--text-primary);
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.drawer-close-btn:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.side-drawer-links {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.drawer-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 48px;
+  padding: 0.75rem 0.9rem;
+  border-radius: 2px;
+  border: 1px solid var(--border);
+  background: var(--surface-secondary);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 0.84rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease;
+}
+
+.drawer-nav-item:hover:not(.is-active) {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.drawer-nav-item.is-active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--background);
+}
+
+.drawer-nav-num {
+  font-size: 0.74rem;
+  opacity: 0.8;
+}
+
+.student-view-stack {
+  max-width: 720px;
+  margin: 0 auto;
+}
+
 .status-telemetry {
   display: inline-flex;
   align-items: center;
@@ -420,6 +554,49 @@ textarea {
 .input-mono {
   font-family: var(--font-mono);
   letter-spacing: 0.04em;
+}
+
+.password-field {
+  position: relative;
+  margin-bottom: 1rem;
+}
+
+.password-field input:not([type="checkbox"]):not([type="radio"]) {
+  margin-bottom: 0;
+  padding-right: 5.2rem;
+}
+
+.password-toggle {
+  position: absolute;
+  top: 50%;
+  right: 0.35rem;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  height: 32px;
+  padding: 0 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: color 150ms ease, border-color 150ms ease;
+}
+
+.password-toggle:hover {
+  color: var(--primary);
+  border-color: var(--primary);
+}
+
+.password-toggle .icon {
+  width: 0.9rem;
+  height: 0.9rem;
 }
 
 input::placeholder,
@@ -744,6 +921,16 @@ tbody tr:last-child td {
   padding: 0 1rem;
 }
 
+.login-wrapper-wide {
+  max-width: 520px;
+}
+
+.form-row-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem;
+}
+
 .auth-footer {
   text-align: center;
   margin: 1rem 0 0;
@@ -1018,6 +1205,11 @@ tbody tr:last-child td {
 
   .steps-grid {
     grid-template-columns: 1fr;
+  }
+
+  .form-row-2 {
+    grid-template-columns: 1fr;
+    gap: 0;
   }
 
   .step-card {

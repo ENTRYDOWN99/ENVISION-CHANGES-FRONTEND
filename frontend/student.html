@@ -8,15 +8,57 @@
 </head>
 <body>
   <header class="topbar">
-    <div class="brand">
-      <span class="brand-badge">ENVISION</span>
-      <span class="brand-subtitle">STUDENT PORTAL</span>
+    <div class="topbar-left">
+      <button
+        id="student-menu-btn"
+        class="menu-toggle-btn"
+        type="button"
+        aria-label="Open main menu"
+        aria-expanded="false"
+        aria-controls="student-nav-drawer"
+      >
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" aria-hidden="true">
+          <line x1="3" y1="6" x2="21" y2="6" />
+          <line x1="3" y1="12" x2="21" y2="12" />
+          <line x1="3" y1="18" x2="21" y2="18" />
+        </svg>
+        <span>Menu</span>
+      </button>
+      <div class="brand">
+        <span class="brand-badge">ENVISION</span>
+        <span class="brand-subtitle">STUDENT PORTAL</span>
+      </div>
     </div>
     <div class="topbar-actions">
       <span class="status-telemetry"><span class="kicker-dot" aria-hidden="true"></span>PASS ACTIVE</span>
       <button id="logout-btn" class="btn btn-secondary btn-sm" type="button">Sign Out</button>
     </div>
   </header>
+
+  <div id="student-nav-backdrop" class="drawer-backdrop hidden" aria-hidden="true"></div>
+  <nav id="student-nav-drawer" class="side-drawer" aria-label="Student menu" aria-hidden="true">
+    <div class="side-drawer-header">
+      <span class="kicker kicker-primary" style="margin-bottom: 0;">
+        <span class="kicker-dot" aria-hidden="true"></span>
+        MAIN MENU
+      </span>
+      <button id="student-menu-close" class="drawer-close-btn" type="button" aria-label="Close menu">&times;</button>
+    </div>
+    <div class="side-drawer-links">
+      <button class="drawer-nav-item" type="button" data-section="profile">
+        <span class="drawer-nav-num">01</span>
+        <span>Profile</span>
+      </button>
+      <button class="drawer-nav-item is-active" type="button" data-section="scanner" aria-current="page">
+        <span class="drawer-nav-num">02</span>
+        <span>Scanner</span>
+      </button>
+      <button class="drawer-nav-item" type="button" data-section="history">
+        <span class="drawer-nav-num">03</span>
+        <span>History</span>
+      </button>
+    </div>
+  </nav>
 
   <main class="container">
     <div class="page-header">
@@ -25,16 +67,16 @@
           <span class="kicker-dot" aria-hidden="true"></span>
           PERSONAL PASS // PRIVATE VIEW
         </div>
-        <h1>My Event Pass</h1>
+        <h1 id="student-page-title">Scanner</h1>
         <p class="page-subtitle">Present your QR pass at any event desk. Every valid participation earns points for your college.</p>
       </div>
     </div>
 
     <div id="student-error" class="alert alert-error hidden" role="alert"></div>
 
-    <div class="grid-2">
-      <section class="card">
-        <div class="kicker">01 // IDENTITY</div>
+    <div class="student-view-stack">
+      <section id="section-profile" class="card hidden" data-section-panel="profile">
+        <div class="kicker">01 // PROFILE</div>
         <div class="card-header">
           <h2>Participant Profile</h2>
           <span class="pill pill-participated">VERIFIED</span>
@@ -45,14 +87,20 @@
 
           <span class="detail-label">College</span>
           <span class="detail-value" id="college-name">—</span>
+
+          <span class="detail-label">Phone No</span>
+          <span class="detail-value mono" id="student-phone">—</span>
+
+          <span class="detail-label">CC Code</span>
+          <span class="detail-value mono" id="student-cc-code">—</span>
         </div>
         <p class="card-copy">
           Wins award 10 points and participations award 5 points toward your college's total score.
         </p>
       </section>
 
-      <section class="card card-featured-primary">
-        <div class="kicker kicker-primary">02 // UNIQUE QR PASS</div>
+      <section id="section-scanner" class="card card-featured-primary" data-section-panel="scanner">
+        <div class="kicker kicker-primary">02 // SCANNER &amp; QR PASS</div>
         <div class="card-header">
           <h2>Event Pass Code</h2>
           <span class="pill pill-winner">SCANNABLE</span>
@@ -68,28 +116,27 @@
           </button>
         </div>
       </section>
-    </div>
 
-    <section class="card">
-      <div class="kicker">03 // PERSONAL LOG</div>
-      <div class="card-header">
-        <h2>My Participation History</h2>
-      </div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Game</th>
-              <th>Result</th>
-              <th>Points Earned</th>
-            </tr>
-          </thead>
-          <tbody id="participation-tbody">
-            <tr><td colspan="3" class="muted">Loading participation history...</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
+      <section id="section-history" class="card hidden" data-section-panel="history">
+        <div class="kicker">03 // PERSONAL LOG</div>
+        <div class="card-header">
+          <h2>My Participation History</h2>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Sr No</th>
+                <th>Game</th>
+              </tr>
+            </thead>
+            <tbody id="participation-tbody">
+              <tr><td colspan="2" class="muted">Loading participation history...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>

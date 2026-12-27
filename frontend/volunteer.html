@@ -8,15 +8,57 @@
 </head>
 <body>
   <header class="topbar">
-    <div class="brand">
-      <span class="brand-badge">ENVISION</span>
-      <span class="brand-subtitle">VOLUNTEER PORTAL</span>
+    <div class="topbar-left">
+      <button
+        id="volunteer-menu-btn"
+        class="menu-toggle-btn"
+        type="button"
+        aria-label="Open main menu"
+        aria-expanded="false"
+        aria-controls="volunteer-nav-drawer"
+      >
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" aria-hidden="true">
+          <line x1="3" y1="6" x2="21" y2="6" />
+          <line x1="3" y1="12" x2="21" y2="12" />
+          <line x1="3" y1="18" x2="21" y2="18" />
+        </svg>
+        <span>Menu</span>
+      </button>
+      <div class="brand">
+        <span class="brand-badge">ENVISION</span>
+        <span class="brand-subtitle">VOLUNTEER PORTAL</span>
+      </div>
     </div>
     <div class="topbar-actions">
       <span id="volunteer-name" class="status-telemetry"></span>
       <button id="logout-btn" class="btn btn-secondary btn-sm" type="button">Sign Out</button>
     </div>
   </header>
+
+  <div id="volunteer-nav-backdrop" class="drawer-backdrop hidden" aria-hidden="true"></div>
+  <nav id="volunteer-nav-drawer" class="side-drawer" aria-label="Volunteer menu" aria-hidden="true">
+    <div class="side-drawer-header">
+      <span class="kicker kicker-primary" style="margin-bottom: 0;">
+        <span class="kicker-dot" aria-hidden="true"></span>
+        MAIN MENU
+      </span>
+      <button id="volunteer-menu-close" class="drawer-close-btn" type="button" aria-label="Close menu">&times;</button>
+    </div>
+    <div class="side-drawer-links">
+      <button class="drawer-nav-item is-active" type="button" data-section="scanner" aria-current="page">
+        <span class="drawer-nav-num">01</span>
+        <span>Scanner</span>
+      </button>
+      <button class="drawer-nav-item" type="button" data-section="history">
+        <span class="drawer-nav-num">02</span>
+        <span>History</span>
+      </button>
+      <button class="drawer-nav-item" type="button" data-section="profile">
+        <span class="drawer-nav-num">03</span>
+        <span>Profile</span>
+      </button>
+    </div>
+  </nav>
 
   <main class="container">
     <div class="page-header">
@@ -25,38 +67,26 @@
           <span class="kicker-dot" aria-hidden="true"></span>
           DESK TERMINAL // LIVE CHECK-IN
         </div>
-        <h1>Check-In &amp; Scoring</h1>
-        <p class="page-subtitle">Select your assigned game, scan the participant's QR pass, and record the match result.</p>
+        <h1 id="volunteer-page-title">Check-In &amp; Scoring</h1>
+        <p id="volunteer-page-subtitle" class="page-subtitle">Select your assigned game, scan the participant's QR pass, and record the match result.</p>
       </div>
     </div>
 
     <div id="vol-alert" class="alert hidden" role="status"></div>
 
-    <div class="grid-2">
-      <!-- Left: Game Selection & Persistent QR Scanner -->
-      <section class="card card-featured">
-        <div class="kicker kicker-primary">01 // GAME &amp; QR SCANNER</div>
+    <div id="section-scanner" class="student-view-stack" data-section-panel="scanner">
+      <!-- Screen 1: Locked QR Scanner (always shown first on volunteer login) -->
+      <section id="scanner-stage" class="card card-featured">
+        <div class="kicker kicker-primary">01 // QR SCANNER</div>
         <div class="card-header">
-          <h2>Scanner &amp; Token Input</h2>
-          <span id="scanner-status-pill" class="pill pill-neutral">[ SCANNER READY ]</span>
+          <h2>Scanner</h2>
+          <span id="scanner-status-pill" class="pill pill-neutral">Scanner Ready</span>
         </div>
 
-        <form id="verify-form">
-          <label for="game-select">Assigned Game</label>
-          <select id="game-select" required></select>
+        <label for="game-select">Assigned Game</label>
+        <select id="game-select" required></select>
 
-          <label for="qr-input">Student QR Pass Token</label>
-          <input id="qr-input" class="input-mono" type="text" required placeholder="ENV-AIT-1001" autocomplete="off" />
-
-          <div class="btn-row">
-            <button id="verify-btn" class="btn btn-primary btn-lg" type="submit">Verify Token</button>
-            <button id="scan-toggle-btn" class="btn btn-primary btn-lg" type="button">Start Camera Scan</button>
-            <button id="scan-photo-btn" class="btn btn-secondary btn-lg" type="button">Scan Photo / Camera</button>
-            <input id="qr-file-input" type="file" accept="image/*" capture="environment" class="hidden" />
-          </div>
-        </form>
-
-        <div id="scanner-box" class="scanner-box hidden">
+        <div id="scanner-box" class="scanner-box">
           <div class="scanner-toolbar">
             <span id="scanner-hint" class="muted">Point camera at the participant's QR pass</span>
             <span id="scanner-engine" class="muted"></span>
@@ -72,11 +102,17 @@
           </div>
           <canvas id="qr-canvas" class="hidden"></canvas>
         </div>
+
+        <div class="btn-row" style="margin-top: 1rem;">
+          <button id="scan-toggle-btn" class="btn btn-primary btn-lg" type="button">Start Camera Scan</button>
+          <button id="scan-photo-btn" class="btn btn-secondary btn-lg" type="button">Scan Photo / Camera</button>
+          <input id="qr-file-input" type="file" accept="image/*" capture="environment" class="hidden" />
+        </div>
       </section>
 
-      <!-- Right: Participant Verification & Score Submission -->
-      <section class="card">
-        <div class="kicker">02 // PARTICIPANT VERIFICATION</div>
+      <!-- Screen 2: Verification & Award (only appears after scanning a QR code) -->
+      <section id="verification-stage" class="card card-featured hidden">
+        <div class="kicker kicker-primary">02 // PARTICIPANT VERIFICATION</div>
         <div class="card-header">
           <h2>Verification &amp; Award</h2>
           <span id="verify-badge" class="pill pill-neutral hidden"></span>
@@ -85,10 +121,6 @@
         <div id="verify-loading" class="loading-banner hidden">
           <span class="spinner" aria-hidden="true"></span>
           <span id="verify-loading-text">Fetching participant details...</span>
-        </div>
-
-        <div id="verify-empty" class="verify-empty-copy">
-          Scan a student's QR pass or enter their token to verify registration and award points.
         </div>
 
         <div id="verify-details" class="hidden">
@@ -123,12 +155,62 @@
 
             <div class="btn-row">
               <button id="submit-btn" class="btn btn-primary btn-lg" type="submit">Confirm &amp; Submit Points</button>
-              <button id="clear-btn" class="btn btn-secondary btn-lg" type="button">Clear</button>
+              <button id="clear-btn" class="btn btn-secondary btn-lg" type="button">Scan Next</button>
             </div>
           </form>
+
+          <div id="back-to-scanner-wrap" class="btn-row hidden" style="margin-top: 1rem;">
+            <button id="back-to-scanner-btn" class="btn btn-secondary btn-lg" type="button">Back to Scanner</button>
+          </div>
         </div>
       </section>
     </div>
+
+    <!-- History View -->
+    <section id="section-history" class="card hidden" data-section-panel="history">
+      <div class="kicker">02 // SCAN LOG</div>
+      <div class="card-header">
+        <h2>My Scan History</h2>
+        <button id="history-refresh-btn" class="btn btn-secondary btn-sm" type="button">Refresh</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Sr No</th>
+              <th>Student Name</th>
+              <th>Game</th>
+            </tr>
+          </thead>
+          <tbody id="volunteer-history-tbody">
+            <tr><td colspan="3" class="muted">Loading scan history...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Profile View -->
+    <section id="section-profile" class="card hidden student-view-stack" data-section-panel="profile">
+      <div class="kicker">03 // PROFILE</div>
+      <div class="card-header">
+        <h2>Volunteer Profile</h2>
+        <span class="pill pill-participated">VOLUNTEER</span>
+      </div>
+      <div class="detail-list">
+        <span class="detail-label">Name</span>
+        <span class="detail-value" id="profile-name">—</span>
+
+        <span class="detail-label">Email</span>
+        <span class="detail-value mono" id="profile-email">—</span>
+
+        <span class="detail-label">Role</span>
+        <span class="detail-value" id="profile-role">Volunteer</span>
+      </div>
+      <div class="kicker">ASSIGNED GAMES</div>
+      <div id="profile-games-list" class="btn-row">
+        <span class="muted">Loading assigned games...</span>
+      </div>
+    </section>
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>

@@ -312,19 +312,152 @@ def test_qr_verification_workflow_and_pages(app_client):
         json={
             "full_name": "Priya Nair",
             "email": "priya.nair@gmail.com",
+            "phone": "+91 98765-43210",
+            "cc_code": "cc-101",
             "password": "Password123!",
+            "confirm_password": "Password123!",
             "college_id": 1,
         },
     )
     assert reg.status_code == 201
-    reg_headers = {"Authorization": f"Bearer {reg.json()['access_token']}"}
+    reg_body = reg.json()
+    assert reg_body["user"]["phone"] == "+919876543210"
+    assert reg_body["user"]["cc_code"] == "CC-101"
+    reg_headers = {"Authorization": f"Bearer {reg_body['access_token']}"}
+    profile_res = client.get("/api/v1/students/me", headers=reg_headers)
+    assert profile_res.status_code == 200
+    assert profile_res.json()["phone"] == "+919876543210"
+    assert profile_res.json()["cc_code"] == "CC-101"
     qr_res = client.get("/api/v1/students/me/qr", headers=reg_headers)
     assert qr_res.status_code == 200
     assert qr_res.json()["qr_token"].startswith("ENV-AIT-")
+    assert "phone" not in qr_res.json()
+    assert "cc_code" not in qr_res.json()
 
     # 5. Frontend pages load cleanly
     for route in ("/", "/signup", "/student", "/volunteer", "/admin"):
         assert client.get(route).status_code == 200
+
+
+def test_student_registration_validates_phone_cc_code_and_confirm_password(app_client):
+    client, _ = app_client
+
+    # Password mismatch rejected
+    mismatch = client.post(
+        "/api/v1/auth/register",
+        json={
+            "full_name": "Test Student",
+            "email": "mismatch@gmail.com",
+            "phone": "9876500001",
+            "cc_code": "CC-201",
+            "password": "Password123!",
+            "confirm_password": "Password999!",
+            "college_id": 1,
+        },
+    )
+    assert mismatch.status_code == 400
+    assert "match" in mismatch.json()["detail"].lower()
+
+    # Invalid phone rejected
+    bad_phone = client.post(
+        "/api/v1/auth/register",
+        json={
+            "full_name": "Test Student",
+            "email": "badphone@gmail.com",
+            "phone": "12345",
+            "cc_code": "CC-201",
+            "password": "Password123!",
+            "confirm_password": "Password123!",
+            "college_id": 1,
+        },
+    )
+    assert bad_phone.status_code == 400
+
+    # Invalid CC code rejected
+    bad_cc = client.post(
+        "/api/v1/auth/register",
+        json={
+            "full_name": "Test Student",
+            "email": "badcc@gmail.com",
+            "phone": "9876500002",
+            "cc_code": "!!!",
+            "password": "Password123!",
+            "confirm_password": "Password123!",
+            "college_id": 1,
+        },
+    )
+    assert bad_cc.status_code == 400
+
+    # First valid registration succeeds
+    ok = client.post(
+        "/api/v1/auth/register",
+        json={
+            "full_name": "First Student",
+            "email": "first@gmail.com",
+            "phone": "98765 00003",
+            "cc_code": "cc-202",
+            "password": "Password123!",
+            "confirm_password": "Password123!",
+            "college_id": 1,
+        },
+    )
+    assert ok.status_code == 201
+
+    # Duplicate normalized phone rejected
+    dup_phone = client.post(
+        "/api/v1/auth/register",
+        json={
+            "full_name": "Second Student",
+            "email": "second@gmail.com",
+            "phone": "9876500003",
+            "cc_code": "CC-203",
+            "password": "Password123!",
+            "confirm_password": "Password123!",
+            "college_id": 1,
+        },
+    )
+    assert dup_phone.status_code == 409
+    assert "phone" in dup_phone.json()["detail"].lower()
+
+
+def test_volunteer_history_is_scoped_to_own_scans(app_client):
+    client, _ = app_client
+    vol1_headers = _login(client, "volunteer1@envision.edu")
+    vol2_headers = _login(client, "volunteer2@envision.edu")
+    s1_headers = _login(client, "aarav@ait.edu")
+
+    # Students cannot access volunteer history
+    assert client.get("/api/v1/volunteers/me/history", headers=s1_headers).status_code == 403
+
+    # volunteer1 records Football (game 1) for Aarav
+    assert client.post(
+        "/api/v1/participation",
+        headers=vol1_headers,
+        json={"qr_token": "ENV-AIT-1001", "game_id": 1, "result": "winner", "idempotency_key": "vh-1"},
+    ).status_code == 200
+
+    # volunteer2 records Code Sprint (game 3) for Diya
+    assert client.post(
+        "/api/v1/participation",
+        headers=vol2_headers,
+        json={"qr_token": "ENV-AIT-1002", "game_id": 3, "result": "participant", "idempotency_key": "vh-2"},
+    ).status_code == 200
+
+    h1 = client.get("/api/v1/volunteers/me/history", headers=vol1_headers)
+    assert h1.status_code == 200
+    r1 = h1.json()["records"]
+    assert len(r1) == 1
+    assert r1[0]["student_name"] == "Aarav Sharma"
+    assert r1[0]["game_name"] == "Football"
+    assert r1[0]["result"] == "Winner"
+    assert r1[0]["points_awarded"] == 10
+
+    h2 = client.get("/api/v1/volunteers/me/history", headers=vol2_headers)
+    assert h2.status_code == 200
+    r2 = h2.json()["records"]
+    assert len(r2) == 1
+    assert r2[0]["student_name"] == "Diya Patel"
+    assert r2[0]["game_name"] == "Code Sprint"
 
 
 def test_rate_limit_blocks_repeated_login_attempts(app_client):
